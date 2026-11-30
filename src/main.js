@@ -27,7 +27,20 @@ const stats = () => computeStats(S.players, S.matches);
 const MAX = 30;
 const scoreError = (a, b) => { if (a === '' || b === '') return 'Completá el resultado'; a = +a; b = +b; if (a > MAX || b > MAX) return 'Se juega a 30: nadie puede tener más de 30'; if (Math.max(a, b) !== MAX || a === b) return 'El ganador tiene que llegar a 30'; return ''; };
 const sleptOut = (a, b) => a !== '' && b !== '' && +a !== +b && Math.min(+a, +b) < 15;
-const afueraMsg = (names) => `<p class="afuera"><span aria-hidden="true">😂</span> ${names} durmi${names.includes(' · ') ? 'eron' : 'ó'} afuera</p>`;
+// Frases con picardía según cómo terminó el partido. {L} = perdedores, {W} = ganadores.
+const FRASES = {
+  cero: ['{L} se fueron en blanco: durmieron afuera y sin un punto 😂', 'Cero. {L} durmieron afuera y jugaron con las cartas al revés 🙃', 'Histórico: {L} durmieron afuera sin anotar ni uno 🫥'],
+  paliza: ['{L} durmieron afuera, con frazada y todo 🛏️😂', 'Baile: {L} durmieron afuera y {W} los pasearon toda la noche 💃', 'A {L} no los salvaba ni el ancho de espadas: durmieron afuera 🗡️😂'],
+  afuera: ['😂 {L} durmieron afuera', '{L} durmieron afuera, mirando las buenas desde la vereda 😂', 'Por poquito, pero {L} durmieron afuera igual 😴😂'],
+  tramite: ['{W} ganaron sin despeinarse 😎', 'Trámite: {W} lo resolvieron con el mate en la mano 🧉', '{L} llegaron a las buenas, pero no les alcanzó 🤷'],
+  infarto: ['Final de infarto: {W} lo ganaron en la última 😮‍💨', '{L} quedaron a una mano. Esta noche no duermen 😬', 'Para alquilar balcones: se definió en las últimas 🍿'],
+};
+const hash = s => [...String(s)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+function frase(key, lose, w, l) {
+  const k = lose === 0 ? 'cero' : lose < 10 ? 'paliza' : lose < 15 ? 'afuera' : lose < 25 ? 'tramite' : 'infarto';
+  const list = FRASES[k], txt = list[hash(key) % list.length].replace('{L}', l).replace('{W}', w);
+  return `<p class="${lose < 15 ? 'afuera' : 'frase'}">${txt}</p>`;
+}
 const icon = {
   inicio: '<path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>',
   ranking: '<path d="M6 20v-7M12 20V5M18 20v-10" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>',
@@ -89,7 +102,7 @@ function matchCard(m, actions = '') {
   const tags = [m.status === 'pending' ? '<span class="tag pend">Pendiente</span>' : '', m.status === 'rejected' ? '<span class="tag rej">Rechazado</span>' : ''].join('');
   const tr = t => `<div class="team-row ${w === t ? 'win' : ''}"><i class="dot ${t}"></i><span class="names">${team(m, t).map(short).map(esc).join(' · ')}</span><b>${t === 'A' ? m.sA : m.sB}</b></div>`;
   const pica = m.duels.length ? `<div class="pica"><small>Pica pica</small>${m.duels.map(d => { const [x, y] = PAIRS[d.pair]; return `<div class="pp"><span>${esc(short(m.seats[x]))}</span><b class="${d.pa > d.pb ? 'w' : ''}">${d.pa}</b><em>–</em><b class="${d.pb > d.pa ? 'w' : ''}">${d.pb}</b><span>${esc(short(m.seats[y]))}</span></div>`; }).join('')}</div>` : '';
-  const loser = w === 'A' ? 'B' : 'A', af = m.af ? afueraMsg(team(m, loser).map(short).map(esc).join(' · ')) : '';
+  const loser = w === 'A' ? 'B' : 'A', names = t => team(m, t).map(short).map(esc).join(' · '), af = frase(m.id, Math.min(m.sA, m.sB), names(w), names(loser));
   return `<article class="match"><div class="m-top"><span>${esc(fdate(m.date))}</span><span class="tags">${tags}</span></div>${tr('A')}${tr('B')}${af}${pica}
   ${m.by ? `<div class="m-foot">Cargó ${esc(short(m.by))}</div>` : ''}${m.reason ? `<div class="reason">${esc(m.reason)}</div>` : ''}${actions}</article>`;
 }
@@ -158,10 +171,10 @@ function draftFrom(m) {
   return d;
 }
 function afLive(d) {
-  if (!sleptOut(d.sA, d.sB)) return '';
-  const loser = +d.sA < +d.sB ? 'A' : 'B', ids = loser === 'A' ? [0, 2, 4] : [1, 3, 5];
-  const names = d.seats.every(Boolean) ? ids.map(i => esc(short(d.seats[i]))).join(' · ') : (loser === 'A' ? 'Celeste' : 'Blanco');
-  return afueraMsg(names);
+  if (scoreError(d.sA, d.sB)) return '';
+  const wA = +d.sA > +d.sB, idx = t => (t === 'A' ? [0, 2, 4] : [1, 3, 5]);
+  const names = t => d.seats.every(Boolean) ? idx(t).map(i => esc(short(d.seats[i]))).join(' · ') : (t === 'A' ? 'Celeste' : 'Blanco');
+  return frase(d.seats.join() + d.date, Math.min(+d.sA, +d.sB), names(wA ? 'A' : 'B'), names(wA ? 'B' : 'A'));
 }
 function vCargar() {
   const d = S.draft || (S.draft = newDraft()), full6 = d.seats.every(Boolean), n = d.seats.filter(Boolean).length;
