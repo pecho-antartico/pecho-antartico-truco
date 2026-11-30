@@ -65,7 +65,8 @@ create table public.matches (
   reject_reason     text,
   created_at        timestamptz not null default now(),
   updated_at        timestamptz not null default now(),
-  check (score_a <> score_b)
+  check (score_a <> score_b),
+  check (score_a <= 30 and score_b <= 30 and greatest(score_a, score_b) = 30)
 );
 create index matches_status_date on public.matches (status, played_on);
 
@@ -265,11 +266,13 @@ begin
   if n_players <> n_distinct_players then raise exception 'Hay un jugador repetido en la mesa'; end if;
   if n_players = 0 then raise exception 'Tiene que haber al menos un jugador registrado'; end if;
   if (p ->> 'score_a')::int = (p ->> 'score_b')::int then raise exception 'El resultado no puede ser empate'; end if;
+  if (p ->> 'score_a')::int > 30 or (p ->> 'score_b')::int > 30 then raise exception 'Se juega a 30: nadie puede tener más de 30'; end if;
+  if greatest((p ->> 'score_a')::int, (p ->> 'score_b')::int) <> 30 then raise exception 'El ganador tiene que llegar a 30'; end if;
 
   if v_id is null then
     insert into matches (played_on, score_a, score_b, loser_slept_out, created_by, created_by_player)
     values (coalesce((p ->> 'played_on')::date, current_date), (p ->> 'score_a')::int, (p ->> 'score_b')::int,
-            coalesce((p ->> 'loser_slept_out')::boolean, false), auth.uid(), my_player())
+            least((p ->> 'score_a')::int, (p ->> 'score_b')::int) < 15, auth.uid(), my_player())  -- durmió afuera: el perdedor no llegó a 15
     returning id into v_id;
   else
     select * into m from matches where id = v_id for update;
@@ -279,7 +282,7 @@ begin
     end if;
     update matches set played_on = coalesce((p ->> 'played_on')::date, played_on),
                        score_a = (p ->> 'score_a')::int, score_b = (p ->> 'score_b')::int,
-                       loser_slept_out = coalesce((p ->> 'loser_slept_out')::boolean, false),
+                       loser_slept_out = least((p ->> 'score_a')::int, (p ->> 'score_b')::int) < 15,
                        status = case when is_admin() then status else 'pending' end,
                        reject_reason = case when is_admin() then reject_reason else null end
      where id = v_id;

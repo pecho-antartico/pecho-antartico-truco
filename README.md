@@ -27,7 +27,8 @@ rankings e histórico. Web instalable en el celular (PWA).
 
 ## Reglas cargadas
 - Ganado +1 · perdido −1 · ganado dejando al rival afuera +1,5 · perdido durmiendo afuera −1,5.
-  Dormir afuera = no llegar a las buenas. Empate en puntos: desempata la diferencia de tantos.
+  Dormir afuera = el que perdió terminó con menos de 15 (se juega a 30); la app lo calcula sola.
+  Empate en puntos: desempata la diferencia de tantos.
 - Pica pica: los enfrentados (asientos 1-4, 3-6, 5-2) anotan los tantos acumulados del
   partido; gana el duelo quien suma más. Es opcional.
 - Anónimo: no suma en ningún ranking, ni su equipo de 3, ni el duelo contra él.
