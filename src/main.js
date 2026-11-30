@@ -296,6 +296,7 @@ function render() {
   $('nav').innerHTML = Object.keys(labels).map(k => k === 'cargar'
     ? `<button data-go="cargar" aria-label="Cargar partido" class="plus"><span>${svg('cargar')}</span></button>`
     : `<button data-go="${k}" class="${S.tab === k || (k === 'cuenta' && S.tab === 'validar') ? 'on' : ''}">${svg(k)}${labels[k]}${k === 'cuenta' && pend && isAdmin() ? `<span class="badge">${pend}</span>` : ''}</button>`).join('');
+  document.body.classList.toggle('is-admin', isAdmin());
   $('meChip').innerHTML = S.me ? `${av(S.me, 34)}` : `<span>${isAdmin() ? 'Admin' : '¿Quién sos?'}</span>`;
   const v = { perfil: () => vPerfil(), inicio: vInicio, ranking: vRanking, cargar: vCargar, stats: vStats, cuenta: vCuenta, validar: vValidar }[S.tab];
   $('view').innerHTML = v() + (DEMO ? '<p class="proto">Modo demo · datos de ejemplo · nada se guarda</p>' : '');
