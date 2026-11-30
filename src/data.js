@@ -71,7 +71,7 @@ function supabaseApi() {
 
 // ---------------------------------------------------------------- Demo
 function demoApi() {
-  const names = Array.from({ length: 20 }, (_, i) => 'Jugador ' + (i + 1));
+  const names = ['Diego Casarotti', 'Galgo', 'Manu Orlando', 'Nacho Villar', 'Joaquín Mateos', 'Joachim Del Piano', 'Diego Villar', 'Francisco Dodds', 'Alan Mac Carthy', 'José Silveira', 'Agustín Ferrer', 'Floro Alemán', 'Joaquín Vallejo', 'Guido Abadie', 'Juan Pedro Errecart', 'Kevin Waller', 'Manuel Ocampo', 'Manuel Oubiña', 'Nicolás Fronzo', 'Nicolás Antonini', 'Paule', 'Tanke', 'Mauro', 'Tobi Lacruz', 'Tomás Eurnekian'];
   const players = names.map((n, i) => {
     const w = n.split(' ');
     if (w.length === 1) return { id: 'p' + i, f: '', l: '', a: n, ph: null, phP: null, active: true };

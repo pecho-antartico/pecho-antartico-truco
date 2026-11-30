@@ -1,5 +1,28 @@
--- Integrantes iniciales: se cargan una sola vez desde el SQL Editor de Supabase.
--- La lista real no se guarda en el repositorio (es público). Formato:
--- insert into public.players (first_name, last_name, nickname) values
---   ('Nombre', 'Apellido', ''),
---   ('', '', 'Apodo');
+-- Integrantes iniciales. Apodo vacío = se muestra nombre y apellido.
+-- Cada uno completa su apodo desde su ficha.
+insert into public.players (first_name, last_name, nickname) values
+  ('Diego', 'Casarotti', ''),
+  ('', '', 'Galgo'),
+  ('Manu', 'Orlando', ''),
+  ('Nacho', 'Villar', ''),
+  ('Joaquín', 'Mateos', ''),
+  ('Joachim', 'Del Piano', ''),
+  ('Diego', 'Villar', ''),
+  ('Francisco', 'Dodds', ''),
+  ('Alan', 'Mac Carthy', ''),
+  ('José', 'Silveira', ''),
+  ('Agustín', 'Ferrer', ''),
+  ('Floro', 'Alemán', ''),
+  ('Joaquín', 'Vallejo', ''),
+  ('Guido', 'Abadie', ''),
+  ('Juan Pedro', 'Errecart', ''),
+  ('Kevin', 'Waller', ''),
+  ('Manuel', 'Ocampo', ''),
+  ('Manuel', 'Oubiña', ''),
+  ('Nicolás', 'Fronzo', ''),
+  ('Nicolás', 'Antonini', ''),
+  ('', '', 'Paule'),
+  ('', '', 'Tanke'),
+  ('', '', 'Mauro'),
+  ('Tobi', 'Lacruz', ''),
+  ('Tomás', 'Eurnekian', '');
