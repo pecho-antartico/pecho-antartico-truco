@@ -41,7 +41,10 @@ function supabaseApi() {
       ]);
       fail(p.error); fail(m.error);
       const s = await this.session();
+      const ad = await sb.rpc('admin_players'); // si la función todavía no existe, no muestra admins
+      const adm = ad.error ? [] : ad.data || [], byUid = Object.fromEntries(adm.map(x => [x.uid, x.player]));
       return {
+        admins: adm.map(x => x.player).filter(Boolean),
         players: p.data.map(r => ({ id: r.id, f: r.first_name, l: r.last_name, a: r.nickname, ph: photoUrl(r.photo_path), phP: photoUrl(r.photo_pending_path), active: r.active })),
         matches: m.data.map(r => {
           const seats = [null, null, null, null, null, null];
@@ -49,7 +52,7 @@ function supabaseApi() {
           return {
             id: r.id, date: r.played_on, created: r.created_at, seats, sA: r.score_a, sB: r.score_b, af: r.loser_slept_out,
             duels: r.pica_duels.map(d => ({ pair: d.pair, pa: d.points_a, pb: d.points_b })).sort((a, b) => a.pair - b.pair),
-            status: r.status, by: r.created_by_player, mine: s && r.created_by === s.uid, reason: r.reject_reason,
+            status: r.status, by: r.created_by_player, val: byUid[r.validated_by] || null, mine: s && r.created_by === s.uid, reason: r.reject_reason,
           };
         }),
       };
@@ -87,7 +90,7 @@ function demoApi() {
     const d = new Date(2026, 4, 3 + i * 5).toISOString().slice(0, 10);
     matches.push({ id: 'm' + i, date: d, created: d, seats, sA: aWin ? 30 : lose, sB: aWin ? lose : 30, af: lose < 15,
       duels: [1, 2, 3].map(pair => ({ pair, pa: Math.floor(rnd() * 6), pb: Math.floor(rnd() * 6) })),
-      status: i > 37 ? 'pending' : 'approved', by: seats[0], mine: false, reason: null });
+      status: i > 37 ? 'pending' : 'approved', by: seats[0], val: i > 37 ? null : ['p0', 'p1', 'p2'][i % 3], mine: false, reason: null });
   }
   let sess = null, prof = null, n = 0;
   const me = () => prof;
@@ -99,7 +102,7 @@ function demoApi() {
     async sendAdminLink(email) { sess = { uid: 'u2', email }; },
     async claimAdmin() { prof = { role: 'admin', player: prof?.player || null, uid: sess.uid }; return true; },
     async profile() { return me(); },
-    async loadAll() { return { players: clone(players), matches: clone(matches) }; },
+    async loadAll() { return { admins: ['p0', 'p1', 'p2'], players: clone(players), matches: clone(matches) }; },
     async setMyPlayer(id) { prof.player = id; },
     async registerPlayer(f, l, a) { const id = 'n' + (++n); players.push({ id, f, l, a, ph: null, phP: null, active: true }); return id; },
     async updatePlayer(id, f, l, a) { Object.assign(players.find(p => p.id === id), { f, l, a }); },
@@ -111,14 +114,14 @@ function demoApi() {
     async submitMatch(x) {
       if (x.score_a === x.score_b) throw new Error('El resultado no puede ser empate');
       const row = { id: x.id || 'm' + Date.now(), date: x.played_on, created: new Date().toISOString(), seats: x.seats.map(s => s.player_id), sA: x.score_a, sB: x.score_b, af: x.loser_slept_out,
-        duels: x.duels.map(d => ({ pair: d.pair, pa: d.points_a, pb: d.points_b })), by: prof.player, mine: true, reason: null };
+        duels: x.duels.map(d => ({ pair: d.pair, pa: d.points_a, pb: d.points_b })), by: prof.player, val: prof.role === 'admin' ? prof.player : null, mine: true, reason: null };
       const old = matches.find(m => m.id === x.id);
-      if (old) Object.assign(old, row, { status: prof.role === 'admin' ? old.status : 'pending' }); else matches.push({ ...row, status: 'pending' });
+      if (old) Object.assign(old, row, { status: prof.role === 'admin' ? old.status : 'pending' }); else matches.push({ ...row, status: prof.role === 'admin' ? 'approved' : 'pending' });
     },
     async setStatus(id, status, reason) {
       if (prof.role !== 'admin') throw new Error('Solo los admins validan partidos');
       if (status === 'rejected' && !reason) throw new Error('Poné el motivo del rechazo');
-      Object.assign(matches.find(m => m.id === id), { status, reason: status === 'rejected' ? reason : null });
+      Object.assign(matches.find(m => m.id === id), { status, reason: status === 'rejected' ? reason : null, val: status === 'pending' ? null : prof.player });
     },
     async signOut() { sess = null; prof = null; },
   };
