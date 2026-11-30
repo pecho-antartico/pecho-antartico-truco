@@ -236,13 +236,18 @@ h3{font:600 15px/1.3 Inter,sans-serif;margin:0 0 10px}
 .switch input:checked{background:var(--brand)}
 .switch input:checked::after{transform:translateX(18px)}
 .switch small{display:block;color:var(--mut);font-size:12.5px;font-weight:400}
-.duel-in{display:grid;grid-template-columns:1fr 60px 60px 1fr;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.duel-in{padding:12px 0;border-top:1px solid var(--line)}
 .duel-in:first-of-type{border-top:0}
-.duel-in span{font-size:14px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.duel-in span:last-child{text-align:right}
-.duel-in input{width:100%;height:44px;border-radius:12px;border:0;background:var(--soft);text-align:center;font:600 18px var(--disp);-moz-appearance:textfield}
-.duel-in input::-webkit-outer-spin-button,.duel-in input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
-.duel-in .off{grid-column:2 / 4;text-align:center;font-size:12.5px;color:var(--mut)}
+.duel-in .dn{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.duel-in .dn span{font-size:14.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.duel-in .dn span:last-child{text-align:right}
+.duel-in .dn em{font-style:normal;font-size:11px;color:var(--faint);text-transform:uppercase;letter-spacing:.08em}
+.duel-in .dc{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.duel-in .off{margin:0;text-align:center;font-size:12.5px;color:var(--mut)}
+.mini{display:flex;align-items:center;justify-content:space-between;gap:4px;background:var(--soft);border-radius:14px;padding:5px}
+.mini button{width:38px;height:38px;border-radius:50%;border:0;background:var(--surface);font-size:19px;line-height:1;box-shadow:0 1px 2px rgba(12,18,34,.08);flex:none}
+.mini input{width:100%;height:38px;border:0;background:none;text-align:center;font:700 22px var(--disp);padding:0;-moz-appearance:textfield;font-variant-numeric:tabular-nums}
+.mini input::-webkit-outer-spin-button,.mini input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 
 /* ---------- formularios y botones ---------- */
 .txt,select,input[type=date]{width:100%;min-height:48px;padding:10px 14px;border-radius:14px;border:1px solid var(--line);background:var(--surface);font-size:16px;margin-bottom:10px}
@@ -317,3 +322,4 @@ header{position:sticky}
 .gate .links{display:flex;flex-direction:column;margin-top:6px}
 .gate .links .link{margin-top:0;min-height:40px}
 .gate .gtitle{font-weight:600;margin:0 0 12px}
+.mini input::placeholder{color:var(--faint);opacity:.6}
