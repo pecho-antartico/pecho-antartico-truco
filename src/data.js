@@ -31,7 +31,7 @@ function supabaseApi() {
       let s = await this.session();
       if (!s) { const { error } = await sb.auth.signInAnonymously(); fail(error); }
       const ok = await rpc('join_group', { p_pin: pin });
-      if (!ok) await sb.auth.signOut();
+      if (!ok) await sb.auth.signOut({ scope: 'local' });
       return ok;
     },
     async sendAdminLink(email) {
@@ -78,7 +78,7 @@ function supabaseApi() {
     reviewPhoto: (id, ok) => rpc('review_photo', { p_id: id, p_approve: ok }),
     submitMatch: payload => rpc('submit_match', { p: payload }),
     setStatus: (id, status, reason) => rpc('set_match_status', { p_id: id, p_status: status, p_reason: reason || null }),
-    signOut: () => sb.auth.signOut(),
+    signOut: () => sb.auth.signOut({ scope: 'local' }), // salir solo en este dispositivo
   };
 }
 
