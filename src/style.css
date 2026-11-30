@@ -212,13 +212,15 @@ h3{font:600 15px/1.3 Inter,sans-serif;margin:0 0 10px}
 .step{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:18px;margin-bottom:12px}
 .step h3{display:flex;justify-content:space-between;align-items:center}
 .step h3 small{font-weight:400;color:var(--mut);font-size:13px}
-.mesa{position:relative;width:min(100%,320px);aspect-ratio:1;margin:6px auto 4px}
+.mesa{position:relative;width:min(100%,320px);aspect-ratio:1;margin:26px auto 22px}
 .mesa .tab{position:absolute;inset:27%;border-radius:50%;background:radial-gradient(circle at 50% 35%,#2a4687,var(--navy) 60%,var(--navy2));box-shadow:inset 0 0 0 6px rgba(255,255,255,.06)}
 .mesa .tab span{position:absolute;inset:0;display:grid;place-items:center;font-size:11.5px;color:rgba(255,255,255,.7);text-align:center;line-height:1.35}
 .seat{position:absolute;width:30%;transform:translate(-50%,-50%);background:var(--surface);border:1.5px solid var(--line);border-radius:14px;padding:8px 4px;min-height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:13px;font-weight:500;box-shadow:0 4px 14px rgba(12,18,34,.07)}
 .seat small{font-size:10.5px;color:var(--mut);font-weight:400;display:flex;align-items:center;gap:4px}
 .seat.A{border-color:var(--cel)}
 .seat.empty{border-style:dashed;color:var(--mut);box-shadow:none}
+.seat .av{margin-bottom:2px}
+.seat:not(.empty){padding:7px 4px 6px;font-size:12.5px}
 .seat .nm{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 4px}
 .score-in{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .stepper{background:var(--soft);border-radius:16px;padding:12px;text-align:center}
@@ -243,7 +245,8 @@ h3{font:600 15px/1.3 Inter,sans-serif;margin:0 0 10px}
 
 /* ---------- formularios y botones ---------- */
 .txt,select,input[type=date]{width:100%;min-height:48px;padding:10px 14px;border-radius:14px;border:1px solid var(--line);background:var(--surface);font-size:16px;margin-bottom:10px}
-input[type=date]{margin:0}
+input[type=date]{margin:0;display:block;max-width:100%;-webkit-appearance:none;appearance:none;text-align:left;line-height:1.3}
+input[type=date]::-webkit-date-and-time-value{text-align:left}
 .btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;border:0;border-radius:16px;background:var(--ink);color:var(--bg);font-weight:600;font-size:15.5px;margin-top:10px;padding:0 16px}
 .btn.alt{background:var(--soft);color:var(--ink)}
 .btn.ok{background:var(--ok);color:#fff}
@@ -308,3 +311,8 @@ header{position:sticky}
 .is-admin .adm-mark{display:flex;flex-direction:column;align-items:center;position:absolute;left:50%;top:max(6px,env(safe-area-inset-top));transform:translateX(-50%);gap:1px}
 .adm-mark img{width:38px;height:38px}
 .adm-mark small{font:700 8.5px var(--disp);letter-spacing:.16em;text-transform:uppercase;color:var(--brand)}
+
+.gate .pw{text-align:left;letter-spacing:0;font-size:16px;min-height:52px}
+.gate .links{display:flex;flex-direction:column;margin-top:6px}
+.gate .links .link{margin-top:0;min-height:40px}
+.gate .gtitle{font-weight:600;margin:0 0 12px}

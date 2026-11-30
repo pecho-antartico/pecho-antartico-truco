@@ -4,7 +4,7 @@ import { computeStats, team, winner, PAIRS } from './stats.js';
 import logo from './logo.png';
 
 // ------------------------------------------------------------ estado y utilidades
-const S = { players: [], matches: [], me: null, role: null, tab: 'inicio', rk: 'general', stt: 'mias', hist: '', pid: null, draft: null, pick: null, busy: false, admins: [] };
+const S = { recover: /type=recovery/.test(location.hash), players: [], matches: [], me: null, role: null, tab: 'inicio', rk: 'general', stt: 'mias', hist: '', pid: null, draft: null, pick: null, busy: false, admins: [] };
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const isAdmin = () => S.role === 'admin';
@@ -66,13 +66,21 @@ async function reload() { const d = await api.loadAll(); S.players = d.players; 
 // ------------------------------------------------------------ ingreso
 function gate(mode = 'pin', msg = '') {
   const g = $('gate'); g.style.display = 'flex';
+  const pw = (id, ph, ac) => `<input class="txt pw" type="password" id="${id}" placeholder="${ph}" autocomplete="${ac}" aria-label="${ph}">`;
+  const mail = '<input class="txt pw" type="email" id="mail" placeholder="Mail" autocomplete="email" aria-label="Mail">';
+  const forms = {
+    pin: `<input class="txt" type="password" inputmode="text" id="pin" placeholder="PIN del grupo" autocomplete="current-password" aria-label="PIN del grupo"><button class="btn" id="pinGo">Entrar</button><button class="link" data-gate="admin">Soy administrador</button>`,
+    admin: `${mail}${pw('pass', 'Contraseña', 'current-password')}<button class="btn" id="passGo">Entrar</button><div class="links"><button class="link" data-gate="signup">Primera vez: crear contraseña</button><button class="link" data-gate="forgot">Me olvidé la contraseña</button><button class="link" data-gate="pin">Volver</button></div>`,
+    signup: `<p class="gtitle">Crear contraseña de administrador</p>${mail}${pw('pass', 'Contraseña (mínimo 8)', 'new-password')}${pw('pass2', 'Repetir contraseña', 'new-password')}<button class="btn" id="signGo">Crear</button><button class="link" data-gate="admin">Volver</button>`,
+    forgot: `<p class="gtitle">Te mandamos un mail para elegir una nueva</p>${mail}<button class="btn" id="forgotGo">Mandar mail</button><button class="link" data-gate="admin">Volver</button>`,
+    newpass: `<p class="gtitle">Elegí tu nueva contraseña</p>${pw('pass', 'Contraseña (mínimo 8)', 'new-password')}${pw('pass2', 'Repetir contraseña', 'new-password')}<button class="btn" id="newPassGo">Guardar y entrar</button>`,
+  };
   g.innerHTML = `<img src="${logo}" alt="Escudo Pecho Antártico"><h1>Pecho Antártico</h1><p class="sub">Truco · el histórico del grupo</p>
-  <div class="box">${mode === 'pin'
-    ? `<input class="txt" type="password" inputmode="text" id="pin" placeholder="PIN del grupo" autocomplete="current-password" aria-label="PIN del grupo"><button class="btn" id="pinGo">Entrar</button><button class="link" id="toAdmin">Soy administrador</button>`
-    : `<input class="txt" type="email" id="mail" placeholder="Tu mail" autocomplete="email" aria-label="Tu mail de administrador"><button class="btn" id="mailGo">Mandarme el link</button><button class="link" id="toPin">Volver</button>`}
-  <p class="msg" id="gateMsg">${esc(msg)}</p>
+  <div class="box">${forms[mode]}<p class="msg" id="gateMsg">${esc(msg)}</p>
   ${DEMO ? '<p class="demo">Modo demo · PIN pecho2026 · nada se guarda</p>' : ''}</div>`;
 }
+const gateDone = html => { $('gate').querySelector('.box').innerHTML = html + '<button class="link" data-gate="admin">Volver</button>'; };
+const newPassErr = () => { const a = $('pass').value, b = $('pass2').value; return a.length < 8 ? 'La contraseña tiene que tener al menos 8 caracteres' : a !== b ? 'Las contraseñas no coinciden' : ''; };
 function hideGate() { $('gate').style.display = 'none'; }
 
 function pickPlayer(title, exclude, cb, opts = {}) {
@@ -88,6 +96,7 @@ async function boot() {
   $('view').innerHTML = '<p class="loading">Cargando…</p>';
   const s = await api.session();
   if (!s) return gate();
+  if (S.recover) return gate('newpass');
   let prof = await api.profile();
   if (s.email && (!prof || prof.role !== 'admin')) { await api.claimAdmin(); prof = await api.profile(); }
   if (!prof) { await api.signOut(); return gate(s.email ? 'admin' : 'pin', s.email ? 'Ese mail no está habilitado como administrador.' : ''); }
@@ -213,7 +222,7 @@ function vCargar() {
   let h = `<h1 class="title">${d.id ? 'Corregir partido' : 'Nuevo partido'}</h1>
   <div class="step"><label class="f" for="fDate">Fecha</label><input type="date" id="fDate" value="${esc(d.date)}"></div>
   <div class="step"><h3>La mesa <small>${n}/6</small></h3>
-  <div class="mesa"><div class="tab"><span>Celeste y blanco<br>se alternan</span></div>${d.seats.map((p, i) => `<button class="seat ${i % 2 ? 'B' : 'A'} ${p ? '' : 'empty'}" data-seat="${i}" style="left:${SEATPOS[i][0]}%;top:${SEATPOS[i][1]}%">${p ? `<span class="nm">${esc(short(p))}</span>` : '<span>+</span>'}<small><i class="dot ${i % 2 ? 'B' : 'A'}"></i>${i + 1}</small></button>`).join('')}</div>
+  <div class="mesa"><div class="tab"><span>Celeste y blanco<br>se alternan</span></div>${d.seats.map((p, i) => `<button class="seat ${i % 2 ? 'B' : 'A'} ${p ? '' : 'empty'}" data-seat="${i}" style="left:${SEATPOS[i][0]}%;top:${SEATPOS[i][1]}%">${p ? `${av(p === 'anon' ? 'anon' : p, 34)}<span class="nm">${esc(short(p))}</span>` : `<span>+</span><small><i class="dot ${i % 2 ? 'B' : 'A'}"></i>${i + 1}</small>`}</button>`).join('')}</div>
   <button class="btn ghost" id="repeat">Repetir la mesa del último partido</button></div>
   <div class="step"><h3>Resultado</h3><div class="score-in">${stepper('sA', 'A', 'Celeste')}${stepper('sB', 'B', 'Blanco')}</div><p class="note" style="margin:10px 2px 0">Se juega a 30: el ganador llega a 30 y nadie pasa de ahí.</p><div id="afLive">${afLive(d)}</div></div>
   <div class="step"><label class="switch" style="margin-top:-6px"><span>Pica pica<small>Tantos de cada uno en sus manos de pica pica</small></span><input type="checkbox" id="pica" ${d.pica ? 'checked' : ''}></label>`;
@@ -273,10 +282,11 @@ function vCuenta() {
     ${S.me ? `<button class="row" data-edit="${S.me}">Editar mi ficha y foto<span>›</span></button><button class="row" data-go="stats:mias">Mis estadísticas<span>›</span></button>` : ''}
     ${isAdmin() ? `<button class="row" data-go="validar">Validar partidos y fotos${pend ? `<em class="badge-in">${pend}</em>` : '<span>›</span>'}</button>` : ''}
     <button class="row" id="chg">Cambiar de jugador<span>›</span></button>
+    ${isAdmin() ? '<button class="row" id="chgPass">Crear o cambiar mi contraseña<span>›</span></button>' : ''}
     <button class="row" id="refresh">Actualizar datos<span>›</span></button>
   </div>
-  ${sec('Administradores')}<div class="list">${S.admins.length ? S.admins.map(id => `<div class="row" data-pid="${id}">${av(id, 36)}<div class="rn"><b>${esc(nm(id))}</b><small>Valida partidos y fotos</small></div></div>`).join('') : '<div class="row"><div class="rn"><small>Los admins entran con su mail desde “Soy administrador”.</small></div></div>'}</div>
-  <p class="note">Admin es quien entra con su mail habilitado desde “Soy administrador”. Con el PIN se entra como integrante.</p>
+  ${sec('Administradores')}<div class="list">${S.admins.length ? S.admins.map(id => `<div class="row" data-pid="${id}">${av(id, 36)}<div class="rn"><b>${esc(nm(id))}</b><small>Valida partidos y fotos</small></div></div>`).join('') : '<div class="row"><div class="rn"><small>Todavía no hay admins con jugador asignado.</small></div></div>'}</div>
+  <p class="note">Admin es quien entra con su mail y contraseña desde “Soy administrador”. Con el PIN se entra como integrante.</p>
   <button class="btn bad" id="logout" style="margin-top:18px">Salir</button>
   <p class="note" style="text-align:center">Pecho Antártico · Truco</p>`;
 }
@@ -320,9 +330,15 @@ document.addEventListener('click', e => {
   const ds = t.dataset;
   // ingreso
   if (t.id === 'pinGo') return run(async () => { const ok = await api.joinWithPin($('pin').value.trim()); if (!ok) { $('gateMsg').textContent = 'PIN incorrecto'; return; } await boot(); });
-  if (t.id === 'toAdmin') return gate('admin');
-  if (t.id === 'toPin') return gate('pin');
-  if (t.id === 'mailGo') return run(async () => { const m = $('mail').value.trim().toLowerCase(); if (!m.includes('@')) { $('gateMsg').textContent = 'Revisá el mail'; return; } await api.sendAdminLink(m); if (DEMO) return boot(); $('gate').querySelector('.box').innerHTML = `<p style="font-weight:600;margin:0 0 6px">Revisá tu mail</p><p class="sub" style="margin:0">Te mandamos un link a ${esc(m)}. Abrilo desde este mismo celular.</p>`; });
+  if (ds.gate) return gate(ds.gate);
+  const gmail = () => { const m = $('mail').value.trim().toLowerCase(); if (!m.includes('@')) { $('gateMsg').textContent = 'Revisá el mail'; return ''; } return m; };
+  const gerr = fn => run(async () => { try { await fn(); } catch (err) { $('gateMsg').textContent = err.message; } });
+  if (t.id === 'passGo') return gerr(async () => { const m = gmail(); if (!m) return; await api.signInPassword(m, $('pass').value); await boot(); });
+  if (t.id === 'signGo') return gerr(async () => { const m = gmail(); if (!m) return; const e = newPassErr(); if (e) { $('gateMsg').textContent = e; return; } const in_ = await api.signUpAdmin(m, $('pass').value); if (in_) return boot(); gateDone(`<p class="gtitle">Confirmá tu mail</p><p class="sub" style="margin:0 0 6px">Te mandamos un mail a ${esc(m)}. Tocá el link una sola vez para confirmar. Después entrás siempre con mail y contraseña.</p>`); });
+  if (t.id === 'forgotGo') return gerr(async () => { const m = gmail(); if (!m) return; await api.resetPassword(m); gateDone(`<p class="gtitle">Revisá tu mail</p><p class="sub" style="margin:0 0 6px">Si ${esc(m)} es de un administrador, te llega un link para elegir una contraseña nueva.</p>`); });
+  if (t.id === 'newPassGo') return gerr(async () => { const e = newPassErr(); if (e) { $('gateMsg').textContent = e; return; } await api.setPassword($('pass').value); S.recover = false; history.replaceState(null, '', location.pathname); await boot(); toast('Contraseña guardada'); });
+  if (t.id === 'chgPass') return sheet(`<h3>${'Contraseña de administrador'}</h3><p class="muted" style="margin:-6px 0 12px">Elegila vos. No la mandes por WhatsApp ni la compartas.</p><input class="txt" type="password" id="pass" placeholder="Nueva contraseña (mínimo 8)" autocomplete="new-password"><input class="txt" type="password" id="pass2" placeholder="Repetir contraseña" autocomplete="new-password"><button class="btn" id="savePass">Guardar</button><button class="btn ghost" data-close>Cancelar</button>`);
+  if (t.id === 'savePass') return run(async () => { const e = newPassErr(); if (e) throw new Error(e); await api.setPassword($('pass').value); closeSheet(); }, 'Contraseña guardada. Ya podés entrar con mail y contraseña');
   // navegación
   if (ds.go) { const [tab, sub, who] = ds.go.split(':'); if (sub) S.stt = sub; if (sub === 'partidos') S.hist = who === 'me' ? S.me : ''; if (tab === 'cargar' && S.draft?.id && S.tab !== 'cargar') S.draft = null; return go(tab); }
   if (ds.m) { const m = S.matches.find(x => x.id === ds.m); return sheet(matchCard(m) + '<button class="btn ghost" data-close>Cerrar</button>'); }
@@ -389,7 +405,9 @@ document.addEventListener('input', e => {
   if (t.id === 'sA' || t.id === 'sB') { d[t.id] = t.value; $('afLive').innerHTML = afLive(d); const ps = $('picaSum'); if (ps) ps.innerHTML = picaSum(d); }
   if (t.dataset.du) { d.duels[t.dataset.du][t.dataset.side] = t.value; const ps = $('picaSum'); if (ps) ps.innerHTML = picaSum(d); }
 });
-document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'pin') $('pinGo').click(); if (e.key === 'Enter' && e.target.id === 'mail') $('mailGo').click(); });
+document.addEventListener('keydown', e => { if (e.key !== 'Enter') return; if (e.target.id === 'pin') $('pinGo').click(); if (e.target.id === 'pass' && $('passGo')) $('passGo').click(); });
+// Link de "me olvidé la contraseña": Supabase abre la app en modo recuperación
+api.onAuth(ev => { if (ev === 'PASSWORD_RECOVERY') { S.recover = true; gate('newpass'); } });
 $('sheet').addEventListener('click', e => { if (e.target.id === 'sheet' && $('sheetBody').querySelector('[data-close]')) closeSheet(); });
 
 if ('serviceWorker' in navigator && !DEMO) navigator.serviceWorker.register('/sw.js').catch(() => {});

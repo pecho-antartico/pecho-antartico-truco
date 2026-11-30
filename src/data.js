@@ -16,7 +16,17 @@ function supabaseApi() {
 
   return {
     async session() { const { data } = await sb.auth.getSession(); const u = data.session?.user; return u ? { uid: u.id, email: u.email || null } : null; },
-    onAuth(cb) { sb.auth.onAuthStateChange(() => cb()); },
+    onAuth(cb) { sb.auth.onAuthStateChange(ev => cb(ev)); },
+    async signInPassword(email, password) {
+      const { error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) throw new Error(/invalid/i.test(error.message) ? 'Mail o contraseña incorrectos' : /not confirmed/i.test(error.message) ? 'Primero confirmá tu mail con el link que te mandamos' : error.message);
+    },
+    async signUpAdmin(email, password) {
+      const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname } }); fail(error);
+      return !!data.session; // true si no hace falta confirmar el mail
+    },
+    async resetPassword(email) { const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname }); fail(error); },
+    async setPassword(password) { const { error } = await sb.auth.updateUser({ password }); fail(error); },
     async joinWithPin(pin) {
       let s = await this.session();
       if (!s) { const { error } = await sb.auth.signInAnonymously(); fail(error); }
@@ -98,6 +108,10 @@ function demoApi() {
   return {
     async session() { return sess; },
     onAuth() {},
+    async signInPassword(email, pw) { if (pw.length < 8) throw new Error('Mail o contraseña incorrectos'); sess = { uid: 'u2', email }; },
+    async signUpAdmin(email) { sess = { uid: 'u2', email }; return true; },
+    async resetPassword() {},
+    async setPassword() {},
     async joinWithPin(pin) { if (pin !== 'pecho2026') return false; sess = { uid: 'u1' }; prof = { role: 'member', player: null, uid: 'u1' }; return true; },
     async sendAdminLink(email) { sess = { uid: 'u2', email }; },
     async claimAdmin() { prof = { role: 'admin', player: prof?.player || null, uid: sess.uid }; return true; },
