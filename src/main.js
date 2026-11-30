@@ -4,7 +4,7 @@ import { computeStats, team, winner, PAIRS } from './stats.js';
 import logo from './logo.png';
 
 // ------------------------------------------------------------ estado y utilidades
-const S = { players: [], matches: [], me: null, role: null, tab: 'inicio', rk: 'general', hist: '', pid: null, draft: null, pick: null, busy: false };
+const S = { players: [], matches: [], me: null, role: null, tab: 'inicio', rk: 'general', stt: 'mias', hist: '', pid: null, draft: null, pick: null, busy: false };
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const isAdmin = () => S.role === 'admin';
@@ -43,9 +43,10 @@ function frase(key, lose, w, l) {
 }
 const icon = {
   inicio: '<path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>',
-  ranking: '<path d="M6 20v-7M12 20V5M18 20v-10" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>',
+  ranking: '<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5v1.5A3 3 0 0 0 8 10.5M16 6h3v1.5a3 3 0 0 1-3 3M12 13v4M8.5 20h7M10 17h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',
   cargar: '<path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
-  historial: '<circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 7.5V12l3 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
+  stats: '<path d="M12 3.5a8.5 8.5 0 1 0 8.5 8.5H12z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M15 3.8A8.5 8.5 0 0 1 20.2 9H15z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>',
+  cuenta: '<circle cx="12" cy="8.5" r="3.8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4.5 20c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
   validar: '<path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>',
 };
 const svg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${icon[k]}</svg>`;
@@ -116,11 +117,13 @@ function vInicio() {
     const i = st.gen.findIndex(s => s.id === S.me), s = st.gen[i];
     h += `<div class="hero" style="margin-top:14px"><div class="top">${av(S.me, 44)}<div><small>Hola</small><b>${esc(nm(S.me))}</b></div></div>
     ${s ? `<div class="stats"><div><b>${i + 1}º</b><span>Posición</span></div><div><b>${fmt(s.pts)}</b><span>Puntos</span></div><div><b>${s.g}-${s.p}</b><span>G-P</span></div><div><b>${fmt(s.dif)}</b><span>Dif.</span></div></div>` : '<p style="margin:0;opacity:.8">Todavía no tenés partidos validados.</p>'}
-    <button class="more" data-prof="${S.me}">Ver mi ficha</button></div>`;
+    <button class="more" data-go="stats:mias">Mis estadísticas</button></div>`;
   }
+  const pend = S.matches.filter(m => m.status === 'pending').length + S.players.filter(p => p.phP).length;
+  if (isAdmin() && pend) h += `<button class="card banner" data-go="validar"><span><b>${pend} ${pend === 1 ? 'cosa' : 'cosas'} para validar</b><small>Partidos y fotos pendientes</small></span><span aria-hidden="true">›</span></button>`;
   const mine = S.matches.filter(m => m.mine && (m.status === 'pending' || m.status === 'rejected')).reverse();
   if (mine.length) h += `<p class="label">Mis partidos cargados</p>${mine.map(m => matchCard(m, `<div class="m-actions"><button class="btn alt" data-fix="${m.id}">Corregir</button></div>`)).join('')}`;
-  h += `<p class="label">Último partido <button data-go="historial">Ver todos</button></p>${st.ok.length ? matchCard(st.ok[st.ok.length - 1]) : '<div class="card empty">Todavía no hay partidos validados.<br>Cargá el primero con el botón +.</div>'}`;
+  h += `<p class="label">Último partido <button data-go="stats:partidos">Ver todos</button></p>${st.ok.length ? matchCard(st.ok[st.ok.length - 1]) : '<div class="card empty">Todavía no hay partidos validados.<br>Cargá el primero con el botón +.</div>'}`;
   if (st.gen.length) h += `<p class="label">Arriba de la tabla <button data-go="ranking">Ranking</button></p><div class="list">${st.gen.slice(0, 3).map((s, i) => rankRow(s.id, i, `${s.pj} PJ · dif ${fmt(s.dif)}`, fmt(s.pts))).join('')}</div>`;
   return h;
 }
@@ -134,24 +137,24 @@ function vRanking() {
   if (t === 'equipos') h += st.teams.length ? `<div class="list">${st.teams.slice(0, 15).map((s, i) => `<div class="row"><span class="pos">${i + 1}</span><div class="rn"><b>${s.ids.map(short).map(esc).join(' · ')}</b><small>${s.pj} PJ · ${s.g}G ${s.p}P · dif ${fmt(s.dif)}</small></div><div class="rp"><b>${fmt(s.pts)}</b></div></div>`).join('')}</div><p class="note">Los mismos 3 jugando juntos. Los equipos con un anónimo no cuentan.</p>` : '<div class="card empty">Todavía no hay equipos.</div>';
   if (t === 'dif') {
     const top = [...st.gen].sort((a, b) => b.dif - a.dif).slice(0, 5), mx = Math.max(...top.map(s => Math.abs(s.dif)), 1);
-    h += `<div class="list">${top.map((s, i) => `<div class="row" data-pid="${s.id}"><span class="pos">${i + 1}</span>${av(s.id, 36)}<div class="rn"><b>${esc(nm(s.id))}</b><div class="bar"><i class="${s.dif < 0 ? 'neg' : ''}" style="width:${Math.abs(s.dif) / mx * 100}%"></i></div></div><div class="rp"><b class="${s.dif >= 0 ? 'pos-v' : 'neg-v'}">${fmt(s.dif)}</b></div></div>`).join('')}</div><p class="note">Top 5 por diferencia de tantos (propios menos del rival) en partidos validados.</p>`;
+    h += `<div class="list">${top.map((s, i) => `<div class="row" data-pid="${s.id}"><span class="pos">${i + 1}</span>${av(s.id, 36)}<div class="rn"><b>${esc(nm(s.id))}</b><div class="meter"><i class="${s.dif < 0 ? 'neg' : ''}" style="width:${Math.abs(s.dif) / mx * 100}%"></i></div></div><div class="rp"><b class="${s.dif >= 0 ? 'pos-v' : 'neg-v'}">${fmt(s.dif)}</b></div></div>`).join('')}</div><p class="note">Top 5 por diferencia de tantos (propios menos del rival) en partidos validados.</p>`;
   }
   if (t === 'pica') h += st.pica.length ? `<div class="list">${st.pica.map((s, i) => rankRow(s.id, i, `${s.d} duelos · tantos ${s.pf}-${s.pc}`, `${s.g}-${s.p}`, s.e ? `<small class="muted">${s.e} emp.</small>` : '')).join('')}</div><p class="note">Gana el duelo quien suma más tantos en sus manos de pica pica. Ordena por ganados menos perdidos.</p>` : '<div class="card empty">Todavía no hay duelos de pica pica anotados.</div>';
   return h;
 }
 
-function vPerfil() {
-  const st = stats(), id = S.pid || S.me, s = st.pl[id], k = st.pk[id], P1 = pp(id);
+function vPerfil(only) {
+  const st = stats(), id = only || S.pid || S.me, s = st.pl[id], k = st.pk[id], P1 = pp(id);
   if (!s) return '<div class="card empty">Sin datos.</div>';
   const pos = st.gen.findIndex(x => x.id === id) + 1;
   const vs = Object.entries(k.vs);
   const hijo = [...vs].sort((a, b) => b[1].g - a[1].g)[0], padre = [...vs].sort((a, b) => b[1].p - a[1].p)[0];
   const mates = Object.entries(s.mates).filter(([, v]) => v.j >= 2).sort((a, b) => b[1].g / b[1].j - a[1].g / a[1].j || b[1].j - a[1].j);
   const net = s.af - s.dorm, pct = s.pj ? Math.round(s.g / s.pj * 100) : 0, canEd = id === S.me || isAdmin();
-  return `<div class="ph-head">${av(id, 84)}<h2>${esc(nm(id))}</h2>${P1.a && full(P1) ? `<div class="muted">${esc(full(P1))}</div>` : ''}
+  const head = only ? '' : `<div class="ph-head">${av(id, 84)}<h2>${esc(nm(id))}</h2>${P1.a && full(P1) ? `<div class="muted">${esc(full(P1))}</div>` : ''}
   <div class="tags">${id === S.me ? '<span class="tag af">Vos</span>' : ''}${P1.phP ? '<span class="tag pend">Foto en revisión</span>' : ''}</div>
-  ${canEd ? `<button class="link-btn" data-edit="${id}">${id === S.me ? 'Editar mi ficha' : 'Editar ficha'}</button>` : ''}</div>
-  <div class="tiles"><div class="tile"><b>${pos ? pos + 'º' : '–'}</b><span>Posición</span></div><div class="tile"><b>${fmt(s.pts)}</b><span>Puntos</span></div><div class="tile"><b>${pct}%</b><span>Efectividad</span></div><div class="tile"><b class="${s.dif >= 0 ? 'pos-v' : 'neg-v'}">${fmt(s.dif)}</b><span>Dif.</span></div></div>
+  ${canEd ? `<button class="link-btn" data-edit="${id}">${id === S.me ? 'Editar mi ficha' : 'Editar ficha'}</button>` : ''}</div>`;
+  return `${head}<div class="tiles"><div class="tile"><b>${pos ? pos + 'º' : '–'}</b><span>Posición</span></div><div class="tile"><b>${fmt(s.pts)}</b><span>Puntos</span></div><div class="tile"><b>${pct}%</b><span>Efectividad</span></div><div class="tile"><b class="${s.dif >= 0 ? 'pos-v' : 'neg-v'}">${fmt(s.dif)}</b><span>Dif.</span></div></div>
   <p class="label">Partidos</p><div class="card">
     <div class="line"><span>Jugados</span><span>${s.pj}</span></div>
     <div class="line"><span>Ganados · perdidos</span><span>${s.g} · ${s.p}</span></div>
@@ -204,9 +207,56 @@ function vHist() {
   const st = stats(), f = S.hist;
   const list = st.ok.filter(m => !f || m.seats.includes(f)).reverse();
   const opts = [...S.players].sort((a, b) => nm(a.id).localeCompare(nm(b.id), 'es')).map(p => `<option value="${p.id}" ${f === p.id ? 'selected' : ''}>${esc(nm(p.id))}</option>`).join('');
-  return `<h2>Historial</h2><select id="hf" aria-label="Filtrar por jugador"><option value="">Todos los jugadores</option>${opts}</select>
+  return `<select id="hf" aria-label="Filtrar por jugador"><option value="">Todos los jugadores</option>${opts}</select>
   <p class="label">${list.length} partidos validados</p>
   ${list.map(m => matchCard(m, isAdmin() ? `<div class="m-actions"><button class="btn alt" data-reopen="${m.id}">Reabrir para corregir</button></div>` : '')).join('') || '<div class="card empty">Sin partidos.</div>'}`;
+}
+
+function vGrupo() {
+  const st = stats();
+  if (!st.ok.length) return '<div class="card empty">Todavía no hay partidos validados.</div>';
+  const n = st.ok.length, afuera = st.ok.filter(m => m.af).length, duelos = st.pica.reduce((a, x) => a + x.d, 0) / 2;
+  const paliza = [...st.ok].sort((a, b) => Math.min(a.sA, a.sB) - Math.min(b.sA, b.sB))[0];
+  const top = (arr, f) => [...arr].sort((a, b) => f(b) - f(a))[0];
+  const racha = top(st.gen, s => s.best), jugador = top(st.gen, s => s.pj), mufa = top(st.gen, s => s.dorm);
+  const efect = top(st.gen.filter(s => s.pj >= 5), s => s.g / s.pj);
+  const rey = st.pica[0];
+  const pairs = {}; Object.values(st.pl).forEach(s => Object.entries(s.mates).forEach(([o, v]) => { const k = [s.id, o].sort().join('|'); if (!pairs[k]) pairs[k] = { ids: k.split('|'), ...v }; }));
+  const duplas = Object.values(pairs).filter(x => x.j >= 3).sort((a, b) => b.g / b.j - a.g / a.j || b.j - a.j).slice(0, 5);
+  const rec = (title, id, val) => id ? `<div class="row" data-pid="${id}">${av(id, 36)}<div class="rn"><small>${title}</small><b>${esc(nm(id))}</b></div><div class="rp"><b>${val}</b></div></div>` : '';
+  return `<div class="tiles t3"><div class="tile"><b>${n}</b><span>Partidos</span></div><div class="tile"><b>${Math.round(afuera / n * 100)}%</b><span>Con dormida</span></div><div class="tile"><b>${duelos}</b><span>Duelos pica</span></div></div>
+  <p class="label">Récords</p><div class="list">
+    ${rec('Mejor racha', racha?.id, racha?.best + ' G')}
+    ${efect ? rec('Mejor efectividad (5+ PJ)', efect.id, Math.round(efect.g / efect.pj * 100) + '%') : ''}
+    ${rec('Rey del pica pica', rey?.id, rey ? rey.g + '-' + rey.p : '')}
+    ${rec('Más partidos jugados', jugador?.id, jugador?.pj)}
+    ${mufa?.dorm ? rec('Más veces durmió afuera', mufa.id, mufa.dorm + ' 🛏️') : ''}
+  </div>
+  ${paliza ? `<p class="label">La paliza más grande</p>${matchCard(paliza)}` : ''}
+  <p class="label">Mejores duplas</p>${duplas.length ? `<div class="list">${duplas.map((x, i) => `<div class="row"><span class="pos">${i + 1}</span><div class="rn"><b>${x.ids.map(short).map(esc).join(' + ')}</b><small>${x.j} juntos · ${x.g} ganados</small></div><div class="rp"><b>${Math.round(x.g / x.j * 100)}%</b></div></div>`).join('')}</div><p class="note">Dos jugadores en el mismo equipo, mínimo 3 partidos juntos.</p>` : '<div class="card empty">Faltan partidos (mínimo 3 juntos).</div>'}`;
+}
+
+function vStats() {
+  const t = S.stt;
+  let h = `<h2>Estadísticas</h2><div class="seg" role="tablist">${[['mias', 'Mías'], ['grupo', 'Grupo'], ['partidos', 'Partidos']].map(([k, l]) => `<button role="tab" data-stt="${k}" class="${t === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  if (t === 'mias') h += S.me ? vPerfil(S.me) : '<div class="card empty">Elegí quién sos desde Perfil.</div>';
+  if (t === 'grupo') h += vGrupo();
+  if (t === 'partidos') h += vHist();
+  return h;
+}
+
+function vCuenta() {
+  const pend = S.matches.filter(m => m.status === 'pending').length + S.players.filter(p => p.phP).length;
+  const P1 = pp(S.me);
+  return `<div class="ph-head">${S.me ? av(S.me, 84) : ''}<h2>${S.me ? esc(nm(S.me)) : 'Sin jugador'}</h2>${P1 && P1.a && full(P1) ? `<div class="muted">${esc(full(P1))}</div>` : ''}<div class="tags">${isAdmin() ? '<span class="tag af">Admin</span>' : ''}${P1?.phP ? '<span class="tag pend">Foto en revisión</span>' : ''}</div></div>
+  <div class="list menu">
+    ${S.me ? `<button class="row" data-edit="${S.me}">Editar mi ficha y foto<span>›</span></button><button class="row" data-go="stats:mias">Mis estadísticas<span>›</span></button>` : ''}
+    ${isAdmin() ? `<button class="row" data-go="validar">Validar partidos y fotos${pend ? `<em class="badge-in">${pend}</em>` : '<span>›</span>'}</button>` : ''}
+    <button class="row" id="chg">Cambiar de jugador<span>›</span></button>
+    <button class="row" id="refresh">Actualizar datos<span>›</span></button>
+  </div>
+  <button class="btn bad" id="logout" style="margin-top:18px">Salir</button>
+  <p class="note" style="text-align:center">Pecho Antártico · Truco</p>`;
 }
 
 function vValidar() {
@@ -218,14 +268,14 @@ function vValidar() {
 }
 
 // ------------------------------------------------------------ render
-const labels = { inicio: 'Inicio', ranking: 'Ranking', cargar: 'Cargar', historial: 'Historial', validar: 'Validar' };
+const labels = { inicio: 'Inicio', ranking: 'Ranking', cargar: 'Cargar', stats: 'Estadísticas', cuenta: 'Perfil' };
 function render() {
   const pend = S.matches.filter(m => m.status === 'pending').length + (isAdmin() ? S.players.filter(p => p.phP).length : 0);
   $('nav').innerHTML = Object.keys(labels).map(k => k === 'cargar'
     ? `<button data-go="cargar" aria-label="Cargar partido" class="plus"><span>${svg('cargar')}</span></button>`
-    : `<button data-go="${k}" class="${S.tab === k ? 'on' : ''}">${svg(k)}${labels[k]}${k === 'validar' && pend && isAdmin() ? `<span class="badge">${pend}</span>` : ''}</button>`).join('');
+    : `<button data-go="${k}" class="${S.tab === k || (k === 'cuenta' && S.tab === 'validar') ? 'on' : ''}">${svg(k)}${labels[k]}${k === 'cuenta' && pend && isAdmin() ? `<span class="badge">${pend}</span>` : ''}</button>`).join('');
   $('meChip').innerHTML = S.me ? `${av(S.me, 34)}` : `<span>${isAdmin() ? 'Admin' : '¿Quién sos?'}</span>`;
-  const v = { perfil: vPerfil, inicio: vInicio, ranking: vRanking, cargar: vCargar, historial: vHist, validar: vValidar }[S.tab];
+  const v = { perfil: () => vPerfil(), inicio: vInicio, ranking: vRanking, cargar: vCargar, stats: vStats, cuenta: vCuenta, validar: vValidar }[S.tab];
   $('view').innerHTML = v() + (DEMO ? '<p class="proto">Modo demo · datos de ejemplo · nada se guarda</p>' : '');
 }
 const go = tab => { S.tab = tab; render(); scrollTo(0, 0); };
@@ -251,15 +301,16 @@ document.addEventListener('click', e => {
   if (t.id === 'toPin') return gate('pin');
   if (t.id === 'mailGo') return run(async () => { const m = $('mail').value.trim().toLowerCase(); if (!m.includes('@')) { $('gateMsg').textContent = 'Revisá el mail'; return; } await api.sendAdminLink(m); if (DEMO) return boot(); $('gate').querySelector('.box').innerHTML = `<p style="font-weight:600;margin:0 0 6px">Revisá tu mail</p><p class="sub" style="margin:0">Te mandamos un link a ${esc(m)}. Abrilo desde este mismo celular.</p>`; });
   // navegación
-  if (ds.go) { if (ds.go === 'cargar' && S.draft?.id && S.tab !== 'cargar') S.draft = null; return go(ds.go); }
+  if (ds.go) { const [tab, sub] = ds.go.split(':'); if (sub) S.stt = sub; if (tab === 'cargar' && S.draft?.id && S.tab !== 'cargar') S.draft = null; return go(tab); }
   if (ds.rk) { S.rk = ds.rk; return render(); }
+  if (ds.stt) { S.stt = ds.stt; return render(); }
   if (ds.prof) { S.pid = ds.prof; return go('perfil'); }
   if (ds.close !== undefined) return closeSheet();
   if (ds.pp) { const cb = S.pick; closeSheet(); return cb && cb(ds.pp); }
-  if (t.id === 'meChip') return sheet(`<h3>${S.me ? esc(nm(S.me)) : 'Sin jugador'}${isAdmin() ? ' <span class="tag af">Admin</span>' : ''}</h3>${S.me ? `<button class="btn alt" data-prof="${S.me}" data-closeafter>Mi ficha</button>` : ''}<button class="btn alt" id="chg">Cambiar de jugador</button><button class="btn alt" id="refresh">Actualizar datos</button><button class="btn bad" id="logout">Salir</button><button class="btn ghost" data-close>Cerrar</button>`);
+  if (t.id === 'meChip') return go('cuenta');
   if (t.id === 'chg') return askWho(false);
-  if (t.id === 'refresh') { closeSheet(); return run(reload, 'Actualizado'); }
-  if (t.id === 'logout') return run(async () => { closeSheet(); await api.signOut(); S.me = null; S.role = null; gate(); });
+  if (t.id === 'refresh') return run(reload, 'Actualizado');
+  if (t.id === 'logout') return run(async () => { await api.signOut(); S.tab = 'inicio'; S.me = null; S.role = null; gate(); });
   // carga de partido
   if (ds.seat) { const i = +ds.seat, d = S.draft; return pickPlayer('Asiento ' + (i + 1) + (i % 2 ? ' · Blanco' : ' · Celeste'), d.seats.filter((p, j) => p && p !== 'anon' && j !== i), id => { d.seats[i] = id; render(); }, { extra: true }); }
   if (t.id === 'anon') { const cb = S.pick; closeSheet(); return cb && cb('anon'); }

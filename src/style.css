@@ -118,9 +118,9 @@ h3{font:600 15px/1.3 Inter,sans-serif;margin:0 0 10px}
 .row .rp{text-align:right}
 .row .rp b{display:block;font:650 17px 'Inter Tight',sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
 .row .rp small{font-size:12.5px;font-variant-numeric:tabular-nums}
-.bar{height:6px;border-radius:3px;background:var(--soft);margin-top:6px;overflow:hidden}
-.bar i{display:block;height:100%;border-radius:3px;background:var(--brand)}
-.bar i.neg{background:var(--bad)}
+.meter{height:6px;border-radius:3px;background:var(--soft);margin-top:6px;overflow:hidden}
+.meter i{display:block;height:100%;border-radius:3px;background:var(--brand)}
+.meter i.neg{background:var(--bad)}
 .note{font-size:12.5px;color:var(--mut);margin:12px 4px 0;line-height:1.5}
 .empty{text-align:center;color:var(--mut);padding:36px 16px;font-size:14px}
 
@@ -218,3 +218,14 @@ nav.bar .plus svg{width:24px;height:24px}
 .toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translate(-50%,8px);background:var(--ink);color:var(--bg);padding:11px 18px;border-radius:999px;font-size:14px;font-weight:500;opacity:0;transition:opacity .2s,transform .2s;z-index:40;pointer-events:none;max-width:calc(100% - 36px);text-align:center}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 @media (prefers-reduced-motion:reduce){.toast,.switch input,.switch input::after{transition:none}.sheet>div{animation:none}}
+
+/* ---------- menú de perfil y aviso de validación ---------- */
+.menu .row{width:100%;background:none;border:0;border-top:1px solid var(--line);justify-content:space-between;font-size:15px;text-align:left;min-height:54px}
+.menu .row:first-child{border-top:0}
+.menu .row span{color:var(--mut);font-size:20px}
+.badge-in{font-style:normal;background:var(--bad);color:#fff;border-radius:999px;font-size:12px;font-weight:600;min-width:22px;height:22px;display:grid;place-items:center;padding:0 7px}
+.banner{width:100%;border:0;display:flex;align-items:center;justify-content:space-between;text-align:left;background:color-mix(in srgb,var(--warn) 10%,var(--surface));margin-top:14px}
+.banner b{display:block;font-weight:600}
+.banner small{color:var(--mut);font-size:13px}
+.banner > span:last-child{font-size:22px;color:var(--mut)}
+.row .rn small + b{display:block}
