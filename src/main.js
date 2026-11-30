@@ -117,10 +117,22 @@ async function boot() {
   if (!prof) { await api.signOut(); return gate(s.email ? 'admin' : 'pin', s.email ? 'Ese mail no está habilitado como administrador.' : ''); }
   hideGate(); S.role = prof.role; S.me = prof.player;
   await reload();
-  if (!S.me) askWho(true);
+  if (!S.me) askWho(true); else celebrate();
+}
+// Festejo de logros nuevos: compara con lo que ya vio en este celular.
+function celebrate() {
+  try {
+    const st = stats(); if (!st.pl[S.me]?.pj) return;
+    const got = achievements(S.me, st, extras(st)).filter(a => a.have), key = 'pa_logros_' + S.me;
+    const seen = JSON.parse(localStorage.getItem(key) || 'null');
+    localStorage.setItem(key, JSON.stringify(got.map(a => a.name)));
+    if (!seen) return; // primera vez en este celular: no festejamos todo junto
+    const nuevos = got.filter(a => !seen.includes(a.name)); if (!nuevos.length) return;
+    sheet(`<div class="cele"><div class="cele-ic" style="font-size:${nuevos.length > 2 ? 34 : 54}px">${nuevos.map(a => a.ic).join(' ')}</div><h3>${nuevos.length === 1 ? '¡Logro desbloqueado!' : `¡${nuevos.length} logros nuevos!`}</h3>${nuevos.map(a => `<p><b>${esc(a.name)}</b><br><span>${esc(a.how)}</span></p>`).join('')}</div><button class="btn" data-close>Vamos todavía 🙌</button><button class="btn ghost" data-close data-go="stats:mias">Ver mis logros</button>`);
+  } catch (e) { /* sin almacenamiento local: no pasa nada */ }
 }
 function askWho(locked) {
-  pickPlayer('¿Quién sos?', [], id => run(async () => { await api.setMyPlayer(id); S.me = id; render(); }, 'Hola, ' + short(id)), { locked });
+  pickPlayer('¿Quién sos?', [], id => run(async () => { await api.setMyPlayer(id); S.me = id; render(); celebrate(); }, 'Hola, ' + short(id)), { locked });
 }
 
 // ------------------------------------------------------------ piezas
@@ -415,7 +427,7 @@ document.addEventListener('click', e => {
   if (t.id === 'chgPass') return sheet(`<h3>${'Contraseña de administrador'}</h3><p class="muted" style="margin:-6px 0 12px">Elegila vos. No la mandes por WhatsApp ni la compartas.</p><input class="txt" type="password" id="pass" placeholder="Nueva contraseña (mínimo 8)" autocomplete="new-password"><input class="txt" type="password" id="pass2" placeholder="Repetir contraseña" autocomplete="new-password"><button class="btn" id="savePass">Guardar</button><button class="btn ghost" data-close>Cancelar</button>`);
   if (t.id === 'savePass') return run(async () => { const e = newPassErr(); if (e) throw new Error(e); await api.setPassword($('pass').value); closeSheet(); }, 'Contraseña guardada. Ya podés entrar con mail y contraseña');
   // navegación
-  if (ds.go) { const [tab, sub, who] = ds.go.split(':'); if (tab === 'ranking' && sub) { S.per = sub; return go('ranking'); } if (sub) S.stt = sub; if (sub === 'partidos') S.hist = who === 'me' ? S.me : ''; if (tab === 'cargar' && S.draft?.id && S.tab !== 'cargar') S.draft = null; return go(tab); }
+  if (ds.go) { if ($('sheet').classList.contains('on')) closeSheet(); const [tab, sub, who] = ds.go.split(':'); if (tab === 'ranking' && sub) { S.per = sub; return go('ranking'); } if (sub) S.stt = sub; if (sub === 'partidos') S.hist = who === 'me' ? S.me : ''; if (tab === 'cargar' && S.draft?.id && S.tab !== 'cargar') S.draft = null; return go(tab); }
   if (ds.m) { const m = S.matches.find(x => x.id === ds.m); return sheet(matchCard(m) + `<button class="btn alt" data-share="${m.id}">Compartir en el grupo</button><button class="btn ghost" data-close>Cerrar</button>`); }
   if (ds.share) { const m = S.matches.find(x => x.id === ds.share), text = shareText(m); if (navigator.share) { navigator.share({ text }).catch(() => {}); } else { navigator.clipboard?.writeText(text).then(() => toast('Copiado. Pegalo en el grupo')); } return; }
   if (ds.rk) { S.rk = ds.rk; return render(); }

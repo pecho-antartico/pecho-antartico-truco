@@ -373,3 +373,11 @@ header{position:sticky}
 .fc p{margin:0;font-size:13px;color:var(--mut)}
 .btn.share{background:rgba(255,255,255,.1);color:#fff;min-height:44px;font-size:14px}
 .h2h-sc em{font-size:24px;line-height:1}
+
+.cele{text-align:center;padding:8px 6px 4px}
+.cele-ic{font-size:54px;line-height:1.1;margin-bottom:6px;animation:pop .5s cubic-bezier(.2,1.6,.4,1)}
+.cele h3{font-size:22px;margin-bottom:10px}
+.cele p{margin:0 0 10px;font-size:14px}
+.cele p span{color:var(--mut);font-size:13px}
+@keyframes pop{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.cele-ic{animation:none}}
