@@ -1,0 +1,5 @@
+-- Integrantes iniciales: se cargan una sola vez desde el SQL Editor de Supabase.
+-- La lista real no se guarda en el repositorio (es público). Formato:
+-- insert into public.players (first_name, last_name, nickname) values
+--   ('Nombre', 'Apellido', ''),
+--   ('', '', 'Apodo');

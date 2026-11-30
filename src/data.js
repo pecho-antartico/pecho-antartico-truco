@@ -1,0 +1,127 @@
+// Capa de datos. Dos modos con la misma interfaz:
+//  - Supabase (real), si hay URL y clave configuradas.
+//  - Demo en memoria (?demo en la URL o sin configuración), para probar sin base de datos.
+import { createClient } from '@supabase/supabase-js';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
+
+const wantDemo = new URLSearchParams(location.search).has('demo') || !SUPABASE_URL || !SUPABASE_ANON_KEY;
+export const DEMO = wantDemo;
+
+// ---------------------------------------------------------------- Supabase
+function supabaseApi() {
+  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, detectSessionInUrl: true } });
+  const photoUrl = path => (path ? sb.storage.from('photos').getPublicUrl(path).data.publicUrl : null);
+  const fail = error => { if (error) throw new Error(error.message); };
+  const rpc = async (fn, args) => { const { data, error } = await sb.rpc(fn, args); fail(error); return data; };
+
+  return {
+    async session() { const { data } = await sb.auth.getSession(); const u = data.session?.user; return u ? { uid: u.id, email: u.email || null } : null; },
+    onAuth(cb) { sb.auth.onAuthStateChange(() => cb()); },
+    async joinWithPin(pin) {
+      let s = await this.session();
+      if (!s) { const { error } = await sb.auth.signInAnonymously(); fail(error); }
+      const ok = await rpc('join_group', { p_pin: pin });
+      if (!ok) await sb.auth.signOut();
+      return ok;
+    },
+    async sendAdminLink(email) {
+      const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: true } });
+      fail(error);
+    },
+    claimAdmin: () => rpc('claim_admin'),
+    async profile() {
+      const s = await this.session(); if (!s) return null;
+      const { data, error } = await sb.from('profiles').select('role, player_id').eq('user_id', s.uid).maybeSingle(); fail(error);
+      return data ? { role: data.role, player: data.player_id, uid: s.uid } : null;
+    },
+    async loadAll() {
+      const [p, m] = await Promise.all([
+        sb.from('players').select('*').order('created_at'),
+        sb.from('matches').select('*, match_seats(seat, player_id), pica_duels(pair, points_a, points_b)').order('played_on'),
+      ]);
+      fail(p.error); fail(m.error);
+      const s = await this.session();
+      return {
+        players: p.data.map(r => ({ id: r.id, f: r.first_name, l: r.last_name, a: r.nickname, ph: photoUrl(r.photo_path), phP: photoUrl(r.photo_pending_path), active: r.active })),
+        matches: m.data.map(r => {
+          const seats = [null, null, null, null, null, null];
+          r.match_seats.forEach(x => { seats[x.seat - 1] = x.player_id; });
+          return {
+            id: r.id, date: r.played_on, created: r.created_at, seats, sA: r.score_a, sB: r.score_b, af: r.loser_slept_out,
+            duels: r.pica_duels.map(d => ({ pair: d.pair, pa: d.points_a, pb: d.points_b })).sort((a, b) => a.pair - b.pair),
+            status: r.status, by: r.created_by_player, mine: s && r.created_by === s.uid, reason: r.reject_reason,
+          };
+        }),
+      };
+    },
+    setMyPlayer: id => rpc('set_my_player', { p_player: id }),
+    registerPlayer: (f, l, a) => rpc('register_player', { p_first: f, p_last: l, p_nick: a }),
+    updatePlayer: (id, f, l, a) => rpc('update_player', { p_id: id, p_first: f, p_last: l, p_nick: a }),
+    async uploadPhoto(id, blob) {
+      const path = `${id}/${Date.now()}.jpg`;
+      const { error } = await sb.storage.from('photos').upload(path, blob, { contentType: 'image/jpeg' }); fail(error);
+      await rpc('set_player_photo', { p_id: id, p_path: path });
+    },
+    reviewPhoto: (id, ok) => rpc('review_photo', { p_id: id, p_approve: ok }),
+    submitMatch: payload => rpc('submit_match', { p: payload }),
+    setStatus: (id, status, reason) => rpc('set_match_status', { p_id: id, p_status: status, p_reason: reason || null }),
+    signOut: () => sb.auth.signOut(),
+  };
+}
+
+// ---------------------------------------------------------------- Demo
+function demoApi() {
+  const names = Array.from({ length: 20 }, (_, i) => 'Jugador ' + (i + 1));
+  const players = names.map((n, i) => {
+    const w = n.split(' ');
+    if (w.length === 1) return { id: 'p' + i, f: '', l: '', a: n, ph: null, phP: null, active: true };
+    const k = ['Mac', 'Del'].includes(w[w.length - 2]) ? 2 : 1;
+    return { id: 'p' + i, f: w.slice(0, -k).join(' '), l: w.slice(-k).join(' '), a: '', ph: null, phP: null, active: true };
+  });
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const matches = [];
+  for (let i = 0; i < 40; i++) {
+    const seats = [...players].sort(() => rnd() - 0.5).slice(0, 6).map(p => p.id);
+    if (i === 5 || i === 21) seats[5] = null;
+    const aWin = rnd() > 0.5, lose = Math.floor(rnd() * 28);
+    const d = new Date(2026, 4, 3 + i * 5).toISOString().slice(0, 10);
+    matches.push({ id: 'm' + i, date: d, created: d, seats, sA: aWin ? 30 : lose, sB: aWin ? lose : 30, af: lose < 15,
+      duels: [1, 2, 3].map(pair => ({ pair, pa: Math.floor(rnd() * 6), pb: Math.floor(rnd() * 6) })),
+      status: i > 37 ? 'pending' : 'approved', by: seats[0], mine: false, reason: null });
+  }
+  let sess = null, prof = null, n = 0;
+  const me = () => prof;
+  const clone = o => JSON.parse(JSON.stringify(o));
+  return {
+    async session() { return sess; },
+    onAuth() {},
+    async joinWithPin(pin) { if (pin !== 'pecho2026') return false; sess = { uid: 'u1' }; prof = { role: 'member', player: null, uid: 'u1' }; return true; },
+    async sendAdminLink(email) { sess = { uid: 'u2', email }; },
+    async claimAdmin() { prof = { role: 'admin', player: prof?.player || null, uid: sess.uid }; return true; },
+    async profile() { return me(); },
+    async loadAll() { return { players: clone(players), matches: clone(matches) }; },
+    async setMyPlayer(id) { prof.player = id; },
+    async registerPlayer(f, l, a) { const id = 'n' + (++n); players.push({ id, f, l, a, ph: null, phP: null, active: true }); return id; },
+    async updatePlayer(id, f, l, a) { Object.assign(players.find(p => p.id === id), { f, l, a }); },
+    async uploadPhoto(id, blob) {
+      const url = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(blob); });
+      const p = players.find(x => x.id === id); if (prof.role === 'admin') { p.ph = url; p.phP = null; } else p.phP = url;
+    },
+    async reviewPhoto(id, ok) { const p = players.find(x => x.id === id); if (ok) p.ph = p.phP; p.phP = null; },
+    async submitMatch(x) {
+      if (x.score_a === x.score_b) throw new Error('El resultado no puede ser empate');
+      const row = { id: x.id || 'm' + Date.now(), date: x.played_on, created: new Date().toISOString(), seats: x.seats.map(s => s.player_id), sA: x.score_a, sB: x.score_b, af: x.loser_slept_out,
+        duels: x.duels.map(d => ({ pair: d.pair, pa: d.points_a, pb: d.points_b })), by: prof.player, mine: true, reason: null };
+      const old = matches.find(m => m.id === x.id);
+      if (old) Object.assign(old, row, { status: prof.role === 'admin' ? old.status : 'pending' }); else matches.push({ ...row, status: 'pending' });
+    },
+    async setStatus(id, status, reason) {
+      if (prof.role !== 'admin') throw new Error('Solo los admins validan partidos');
+      if (status === 'rejected' && !reason) throw new Error('Poné el motivo del rechazo');
+      Object.assign(matches.find(m => m.id === id), { status, reason: status === 'rejected' ? reason : null });
+    },
+    async signOut() { sess = null; prof = null; },
+  };
+}
+
+export const api = DEMO ? demoApi() : supabaseApi();
