@@ -21,7 +21,8 @@
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
 button,input,select{font:inherit;color:inherit}
-button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+html,body,button,input,label{touch-action:manipulation}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
 :focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 .pos-v{color:var(--ok)}.neg-v{color:var(--bad)}
 
