@@ -126,7 +126,7 @@ const rankRow = (id, i, sub, main, mainSub = '') => `<div class="row ${id === S.
 // ------------------------------------------------------------ vistas
 function vInicio() {
   const st = stats(), now = new Date(), P1 = pp(S.me); let h = '';
-  h += `<div class="greet"><small>${DIAS[now.getDay()]} ${now.getDate()} de ${MESL[now.getMonth()]}</small><h1>Hola${P1 ? ', ' + esc(P1.a || P1.f || nm(S.me)) : ''}</h1></div>`;
+  h += `<div class="greet"><small>${DIAS[now.getDay()]} ${now.getDate()} de ${MESL[now.getMonth()]}</small>${P1 ? `<h1>${esc(P1.a || P1.f || nm(S.me))}</h1>` : ''}</div>`;
   if (S.me) {
     const i = st.gen.findIndex(s => s.id === S.me), s = st.gen[i], pl = st.pl[S.me];
     const racha = pl && pl.run > 1 ? `${pl.run} ganados al hilo 🔥` : pl && pl.run < -1 ? `${-pl.run} perdidos al hilo 🥶` : '';

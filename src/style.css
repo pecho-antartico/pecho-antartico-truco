@@ -28,9 +28,9 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 /* ---------- estructura ---------- */
 header{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:10px;padding:8px max(20px,calc(50% - 260px));padding-top:max(8px,env(safe-area-inset-top));
   background:color-mix(in srgb,var(--bg) 84%,transparent);backdrop-filter:saturate(1.6) blur(16px);-webkit-backdrop-filter:saturate(1.6) blur(16px)}
-header .logo{width:30px;height:30px}
+header .logo{width:40px;height:40px}
 header .brand{line-height:1.1;display:flex;flex-direction:column}
-header .brand b{font:700 11.5px var(--disp);letter-spacing:.14em;text-transform:uppercase}
+header .brand b{font:700 15px var(--disp);letter-spacing:.12em;text-transform:uppercase}
 header .brand span{font:500 11px var(--disp);letter-spacing:.14em;text-transform:uppercase;color:var(--mut)}
 .me-chip{margin-left:auto;display:flex;align-items:center;gap:8px;background:none;border:0;padding:4px;border-radius:999px;min-height:44px}
 .me-chip span{font-size:14px;font-weight:500;color:var(--mut)}
@@ -68,7 +68,7 @@ h3{font:600 15px/1.3 Inter,sans-serif;margin:0 0 10px}
 /* ---------- inicio ---------- */
 .greet{margin:14px 2px 18px}
 .greet small{font-size:13px;color:var(--mut);font-weight:500}
-.greet h1{margin:2px 0 0;font:700 34px/1.05 var(--disp);letter-spacing:-.04em}
+.greet h1{margin:2px 0 0;font:600 26px/1.1 var(--disp);letter-spacing:-.03em}
 .season{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:18px 18px 0;margin-bottom:14px;overflow:hidden}
 .season.none{display:block;text-align:center;color:var(--mut);padding:24px;font-size:14px}
 .s-pos{display:flex;flex-direction:column;justify-content:center;padding-right:18px;border-right:1px solid var(--line)}
@@ -306,5 +306,5 @@ header{position:sticky}
 .adm-mark{display:none}
 .is-admin header .logo,.is-admin header .brand{display:none}
 .is-admin .adm-mark{display:flex;flex-direction:column;align-items:center;position:absolute;left:50%;top:max(6px,env(safe-area-inset-top));transform:translateX(-50%);gap:1px}
-.adm-mark img{width:30px;height:30px}
+.adm-mark img{width:38px;height:38px}
 .adm-mark small{font:700 8.5px var(--disp);letter-spacing:.16em;text-transform:uppercase;color:var(--brand)}
