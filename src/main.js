@@ -101,7 +101,8 @@ function matchCard(m, actions = '') {
   const w = winner(m);
   const tags = [m.status === 'pending' ? '<span class="tag pend">Pendiente</span>' : '', m.status === 'rejected' ? '<span class="tag rej">Rechazado</span>' : ''].join('');
   const tr = t => `<div class="team-row ${w === t ? 'win' : ''}"><i class="dot ${t}"></i><span class="names">${team(m, t).map(short).map(esc).join(' · ')}</span><b>${t === 'A' ? m.sA : m.sB}</b></div>`;
-  const pica = m.duels.length ? `<div class="pica"><small>Pica pica</small>${m.duels.map(d => { const [x, y] = PAIRS[d.pair]; return `<div class="pp"><span>${esc(short(m.seats[x]))}</span><b class="${d.pa > d.pb ? 'w' : ''}">${d.pa}</b><em>–</em><b class="${d.pb > d.pa ? 'w' : ''}">${d.pb}</b><span>${esc(short(m.seats[y]))}</span></div>`; }).join('')}</div>` : '';
+  const pA = m.duels.reduce((a, d) => a + d.pa, 0), pB = m.duels.reduce((a, d) => a + d.pb, 0);
+  const pica = m.duels.length ? `<div class="pica"><small>Pica pica · aportó ${pA} a celeste y ${pB} a blanco</small>${m.duels.map(d => { const [x, y] = PAIRS[d.pair]; return `<div class="pp"><span>${esc(short(m.seats[x]))}</span><b class="${d.pa > d.pb ? 'w' : ''}">${d.pa}</b><em>–</em><b class="${d.pb > d.pa ? 'w' : ''}">${d.pb}</b><span>${esc(short(m.seats[y]))}</span></div>`; }).join('')}</div>` : '';
   const loser = w === 'A' ? 'B' : 'A', names = t => team(m, t).map(short).map(esc).join(' · '), af = frase(m.id, Math.min(m.sA, m.sB), names(w), names(loser));
   return `<article class="match"><div class="m-top"><span>${esc(fdate(m.date))}</span><span class="tags">${tags}</span></div>${tr('A')}${tr('B')}${af}${pica}
   ${m.by ? `<div class="m-foot">Cargó ${esc(short(m.by))}</div>` : ''}${m.reason ? `<div class="reason">${esc(m.reason)}</div>` : ''}${actions}</article>`;
@@ -170,6 +171,13 @@ function draftFrom(m) {
   m.duels.forEach(x => { d.duels[x.pair] = { pa: String(x.pa), pb: String(x.pb) }; });
   return d;
 }
+function picaSum(d) {
+  const pairs = [1, 2, 3].filter(p => !PAIRS[p].some(i => d.seats[i] === 'anon'));
+  const a = pairs.reduce((t, p) => t + (+d.duels[p].pa || 0), 0), b = pairs.reduce((t, p) => t + (+d.duels[p].pb || 0), 0);
+  if (!a && !b) return '';
+  const over = (d.sA !== '' && a > +d.sA) || (d.sB !== '' && b > +d.sB);
+  return `<p class="frase" style="display:flex;justify-content:space-between"><span><i class="dot A"></i> Celeste <b>${a}</b></span><span>Pica pica</span><span>Blanco <b>${b}</b> <i class="dot B"></i></span></p>${over ? '<p class="note" style="color:var(--warn);margin:6px 2px 0">Ojo: el pica pica de un equipo suma más que su resultado. Revisá los números.</p>' : ''}`;
+}
 function afLive(d) {
   if (scoreError(d.sA, d.sB)) return '';
   const wA = +d.sA > +d.sB, idx = t => (t === 'A' ? [0, 2, 4] : [1, 3, 5]);
@@ -187,7 +195,7 @@ function vCargar() {
   <div class="step"><h3>Resultado</h3><div class="score-in">${stepper('sA', 'A', 'Celeste')}${stepper('sB', 'B', 'Blanco')}</div><p class="note" style="margin:10px 2px 0">Se juega a 30: el ganador llega a 30 y nadie pasa de ahí.</p><div id="afLive">${afLive(d)}</div></div>
   <div class="step"><label class="switch" style="margin-top:-6px"><span>Pica pica<small>Tantos de cada uno en sus manos de pica pica</small></span><input type="checkbox" id="pica" ${d.pica ? 'checked' : ''}></label>`;
   if (d.pica) h += full6 ? [1, 2, 3].map(pr => { const [x, y] = PAIRS[pr], anon = d.seats[x] === 'anon' || d.seats[y] === 'anon';
-    return `<div class="duel-in"><span>${esc(short(d.seats[x]))}</span>${anon ? '<span class="off">No cuenta (anónimo)</span>' : `<input type="number" inputmode="numeric" min="0" placeholder="–" aria-label="Tantos de ${esc(short(d.seats[x]))}" data-du="${pr}" data-side="pa" value="${esc(d.duels[pr].pa)}"><input type="number" inputmode="numeric" min="0" placeholder="–" aria-label="Tantos de ${esc(short(d.seats[y]))}" data-du="${pr}" data-side="pb" value="${esc(d.duels[pr].pb)}">`}<span>${esc(short(d.seats[y]))}</span></div>`; }).join('') + '<p class="note" style="margin:8px 0 0">Si una pareja no lo anotó, dejala vacía.</p>'
+    return `<div class="duel-in"><span>${esc(short(d.seats[x]))}</span>${anon ? '<span class="off">No cuenta (anónimo)</span>' : `<input type="number" inputmode="numeric" min="0" placeholder="–" aria-label="Tantos de ${esc(short(d.seats[x]))}" data-du="${pr}" data-side="pa" value="${esc(d.duels[pr].pa)}"><input type="number" inputmode="numeric" min="0" placeholder="–" aria-label="Tantos de ${esc(short(d.seats[y]))}" data-du="${pr}" data-side="pb" value="${esc(d.duels[pr].pb)}">`}<span>${esc(short(d.seats[y]))}</span></div>`; }).join('') + `<div id="picaSum">${picaSum(d)}</div>` + '<p class="note" style="margin:8px 0 0">Los tantos del pica pica ya están incluidos en el resultado de cada equipo. Si una pareja no lo anotó, dejala vacía.</p>'
     : '<p class="note" style="margin:6px 0 0">Completá la mesa y aparecen los 3 duelos.</p>';
   return h + `</div><button class="btn" id="send">${d.id ? 'Guardar corrección' : 'Enviar a validación'}</button>${d.id ? '<button class="btn ghost" id="cancelFix">Cancelar</button>' : ''}`;
 }
@@ -303,8 +311,8 @@ document.addEventListener('input', e => {
   const t = e.target;
   if (t.id === 'pSearch') { const q = t.value.trim().toLowerCase(); document.querySelectorAll('#plist [data-q]').forEach(b => { b.style.display = !q || b.dataset.q.includes(q) ? '' : 'none'; }); return; }
   const d = S.draft; if (!d) return;
-  if (t.id === 'sA' || t.id === 'sB') { d[t.id] = t.value; $('afLive').innerHTML = afLive(d); }
-  if (t.dataset.du) d.duels[t.dataset.du][t.dataset.side] = t.value;
+  if (t.id === 'sA' || t.id === 'sB') { d[t.id] = t.value; $('afLive').innerHTML = afLive(d); const ps = $('picaSum'); if (ps) ps.innerHTML = picaSum(d); }
+  if (t.dataset.du) { d.duels[t.dataset.du][t.dataset.side] = t.value; const ps = $('picaSum'); if (ps) ps.innerHTML = picaSum(d); }
 });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'pin') $('pinGo').click(); if (e.key === 'Enter' && e.target.id === 'mail') $('mailGo').click(); });
 $('sheet').addEventListener('click', e => { if (e.target.id === 'sheet' && $('sheetBody').querySelector('[data-close]')) closeSheet(); });
