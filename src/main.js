@@ -157,10 +157,10 @@ async function disablePush() {
 // Festejo de logros nuevos: compara con lo que ya vio en este celular.
 const confirmDel = m => S._del === m ? (S._del = null, true) : (S._del = m, toast('Tocá × de nuevo para confirmar'), false);
 function admMgr() {
-  const L = S.adminList;
-  return `${sec('Administradores')}<div class="list">${L ? L.map(a => `<div class="row">${a.player ? av(a.player, 36) : '<span class="av" style="width:36px;height:36px">@</span>'}<div class="rn"><b>${a.player ? esc(nm(a.player)) : esc(a.email)}</b><small>${a.player ? esc(a.email) + ' · ' : ''}${a.active ? 'Activo' : 'Todavía no entró'}</small></div>${a.mine ? '<span class="tag">Vos</span>' : `<button class="cm-del" data-admdel="${esc(a.email)}" aria-label="Sacar administrador">×</button>`}</div>`).join('') : '<div class="row"><div class="rn"><small>No pude cargar la lista.</small></div></div>'}</div>
-  <div class="adm-add"><input class="txt" type="email" id="admMail" placeholder="Mail del nuevo admin" autocomplete="off"><button class="btn" id="admAdd">Agregar</button></div>
-  <p class="note">El nuevo admin entra con “Soy administrador” → “Primera vez: crear contraseña”, usando ese mismo mail. Los admins validan partidos y fotos.</p>`;
+  const L = S.adminList, sup = !!L?.some(a => a.mine && a.super);
+  return `${sec('Administradores')}<div class="list">${L ? L.map(a => `<div class="row">${a.player ? av(a.player, 36) : '<span class="av" style="width:36px;height:36px">@</span>'}<div class="rn"><b>${a.player ? esc(nm(a.player)) : esc(a.email)}</b><small>${a.player ? esc(a.email) + ' · ' : ''}${a.active ? 'Activo' : 'Todavía no entró'}</small></div>${a.super ? '<span class="tag adm">Súper admin</span>' : sup ? `<button class="cm-del" data-admdel="${esc(a.email)}" aria-label="Sacar administrador">×</button>` : ''}</div>`).join('') : '<div class="row"><div class="rn"><small>No pude cargar la lista.</small></div></div>'}</div>
+  ${sup ? `<div class="adm-add"><input class="txt" type="email" id="admMail" placeholder="Mail del nuevo admin" autocomplete="off"><button class="btn" id="admAdd">Agregar</button></div>
+  <p class="note">El nuevo admin entra con “Soy administrador” → “Primera vez: crear contraseña”, usando ese mismo mail. Los admins validan partidos y fotos.</p>` : '<p class="note">Solo el súper admin agrega o saca administradores.</p>'}`;
 }
 function celebrate() {
   try {
@@ -426,6 +426,7 @@ function vCuenta() {
   <div class="list menu">
     ${S.me ? `<button class="row" data-edit="${S.me}">Editar mi ficha y foto<span>›</span></button><button class="row" data-go="stats:mias">Mis estadísticas<span>›</span></button>` : ''}
     ${isAdmin() ? `<button class="row" data-go="validar">Validar partidos y fotos${pend ? `<em class="badge-in">${pend}</em>` : '<span>›</span>'}</button>` : ''}
+    ${isAdmin() ? '<button class="row" id="newP">Agregar jugador<span>+</span></button>' : ''}
     <button class="row" id="chg">Cambiar de jugador<span>›</span></button>
     ${isAdmin() ? '<button class="row" id="chgPass">Crear o cambiar mi contraseña<span>›</span></button>' : ''}
     <button class="row" id="${S.push === 'on' ? 'pushOff' : 'pushOn'}">Notificaciones<span class="st ${S.push === 'on' ? 'on' : ''}">${S.push === 'on' ? 'Activadas' : 'Activar'}</span></button>
@@ -517,8 +518,8 @@ document.addEventListener('click', e => {
   // carga de partido
   if (ds.seat) { const i = +ds.seat, d = S.draft; return pickPlayer('Asiento ' + (i + 1) + (i % 2 ? ' · Blanco' : ' · Celeste'), d.seats.filter((p, j) => p && p !== 'anon' && j !== i), id => { d.seats[i] = id; render(); }, { extra: true }); }
   if (t.id === 'anon') { const cb = S.pick; closeSheet(); return cb && cb('anon'); }
-  if (t.id === 'newP') { const cb = S.pick; sheet(`<h3>Registrar jugador</h3>${field('nF', 'Nombre')}${field('nL', 'Apellido')}${field('nA', 'Apodo (opcional)')}<button class="btn" id="nOk">Agregar y sentar</button><button class="btn ghost" data-close>Cancelar</button>`); S.pick = cb; return; }
-  if (t.id === 'nOk') return run(async () => { const v = x => $(x).value.trim(); if (!v('nF') && !v('nA')) throw new Error('Poné al menos nombre o apodo'); const id = await api.registerPlayer(v('nF'), v('nL'), v('nA')); const cb = S.pick; closeSheet(); await reload(); cb && cb(id); }, 'Jugador registrado');
+  if (t.id === 'newP') { const cb = S.pick; sheet(`<h3>Registrar jugador</h3>${field('nF', 'Nombre')}${field('nL', 'Apellido')}${field('nA', 'Apodo (opcional)')}<button class="btn" id="nOk">${cb ? 'Agregar y sentar' : 'Agregar jugador'}</button><button class="btn ghost" data-close>Cancelar</button>`); S.pick = cb; return; }
+  if (t.id === 'nOk') return run(async () => { const v = x => $(x).value.trim(); if (!v('nF') && !v('nA')) throw new Error('Poné al menos nombre o apodo'); const id = await api.registerPlayer(v('nF'), v('nL'), v('nA')); const cb = S.pick; closeSheet(); await reload(); if (cb) cb(id); else { S.pid = id; go('perfil'); } }, 'Jugador registrado');
   if (ds.step) { const d = S.draft, k = ds.step; d[k] = String(Math.min(MAX, Math.max(0, (+d[k] || 0) + +ds.d))); $(k).value = d[k]; $('afLive').innerHTML = afLive(d); return; }
   if (ds.dstep) { const du = S.draft.duels[ds.dstep], k = ds.side; du[k] = String(Math.min(MAX, Math.max(0, (+du[k] || 0) + +ds.d))); const inp = document.querySelector(`input[data-du="${ds.dstep}"][data-side="${k}"]`); if (inp) inp.value = du[k]; const ps = $('picaSum'); if (ps) ps.innerHTML = picaSum(S.draft); return; }
   if (t.id === 'repeat') { const last = stats().ok.slice(-1)[0]; if (last) { S.draft.seats = last.seats.map(x => x || 'anon'); render(); } else toast('Todavía no hay partidos validados'); return; }
