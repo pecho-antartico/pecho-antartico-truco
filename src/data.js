@@ -77,6 +77,13 @@ function supabaseApi() {
     },
     setMyPlayer: id => rpc('set_my_player', { p_player: id }),
     toggleReaction: (m, e) => rpc('toggle_reaction', { p_match: m, p_emoji: e }),
+    async pushKey() {
+      const k = await rpc('vapid_public_key', {}); if (k) return k;
+      const r = await fetch(`${SUPABASE_URL}/functions/v1/notify?key=1`); // la primera vez genera las claves
+      if (!r.ok) throw new Error('Las notificaciones todavía no están listas'); return (await r.json()).key;
+    },
+    savePush: sub => rpc('save_push', { p: sub }),
+    deletePush: endpoint => rpc('delete_push', { p_endpoint: endpoint }),
     addComment: (m, b) => rpc('add_comment', { p_match: m, p_body: b }),
     deleteComment: id => rpc('delete_comment', { p_id: id }),
     registerPlayer: (f, l, a) => rpc('register_player', { p_first: f, p_last: l, p_nick: a }),
@@ -132,6 +139,9 @@ function demoApi() {
     async profile() { return me(); },
     async loadAll() { return { admins: ['p0', 'p1', 'p2'], players: clone(players), matches: clone(matches) }; },
     async setMyPlayer(id) { prof.player = id; },
+    async pushKey() { throw new Error('En el demo no hay notificaciones'); },
+    async savePush() {},
+    async deletePush() {},
     async toggleReaction(mid, e) { const m = matches.find(x => x.id === mid), l = (m.rx[e] = m.rx[e] || []), i = l.findIndex(r => r.me); if (i >= 0) l.splice(i, 1); else l.push({ pid: prof.player, me: true }); },
     async addComment(mid, b) { matches.find(x => x.id === mid).cm.push({ id: 'c' + Date.now(), pid: prof.player, body: b.trim(), at: new Date().toISOString(), me: true }); },
     async deleteComment(id) { matches.forEach(m => { m.cm = m.cm.filter(c => c.id !== id); }); },

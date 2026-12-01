@@ -117,7 +117,42 @@ async function boot() {
   if (!prof) { await api.signOut(); return gate(s.email ? 'admin' : 'pin', s.email ? 'Ese mail no está habilitado como administrador.' : ''); }
   hideGate(); S.role = prof.role; S.me = prof.player;
   await reload();
+  checkPush();
+  const q = new URLSearchParams(location.search);
+  if (q.get('go') === 'validar' && isAdmin()) go('validar');
+  if (q.get('m')) openMatch(q.get('m'));
+  if (q.has('go') || q.has('m')) history.replaceState(null, '', location.pathname + (DEMO ? '?demo' : ''));
   if (!S.me) askWho(true); else celebrate();
+}
+
+// ------------------------------------------------------------ notificaciones push
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+async function checkPush() {
+  try {
+    if (DEMO) S.push = 'off';
+    else if (isIOS && !standalone) S.push = 'install';
+    else if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) S.push = 'unsupported';
+    else if (Notification.permission === 'denied') S.push = 'denied';
+    else { const reg = await navigator.serviceWorker.ready; S.push = (await reg.pushManager.getSubscription()) && Notification.permission === 'granted' ? 'on' : 'off'; }
+  } catch { S.push = 'unsupported'; }
+  render();
+}
+const b64 = s => { const p = '='.repeat((4 - s.length % 4) % 4), r = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(r, c => c.charCodeAt(0)); };
+async function enablePush() {
+  if (S.push === 'install') return sheet(`<h3>Primero instalá la app</h3><p class="muted">En iPhone las notificaciones solo funcionan con la app agregada a la pantalla de inicio:</p><ol class="steps"><li>Abrí este link en <b>Safari</b></li><li>Tocá <b>Compartir</b> (cuadrado con flecha)</li><li>Elegí <b>Agregar a inicio</b></li><li>Abrí la app desde el ícono y volvé a tocar <b>Activar notificaciones</b></li></ol><button class="btn" data-close>Entendido</button>`);
+  if (S.push === 'denied') return sheet(`<h3>Las notificaciones están bloqueadas</h3><p class="muted">Las bloqueaste en algún momento. Para activarlas: <b>Ajustes del celular → Notificaciones → PA Truco</b> (en Android: mantené apretado el ícono → Información de la app → Notificaciones). Después volvé acá.</p><button class="btn" data-close>Listo</button>`);
+  if (S.push === 'unsupported') return toast('Este navegador no permite notificaciones');
+  await run(async () => {
+    if (await Notification.requestPermission() !== 'granted') { S.push = 'denied'; throw new Error('No diste permiso para notificaciones'); }
+    const reg = await navigator.serviceWorker.ready, key = await api.pushKey();
+    const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(key) });
+    await api.savePush({ ...sub.toJSON(), ua: navigator.userAgent.slice(0, 200) });
+    S.push = 'on'; render();
+  }, isAdmin() ? 'Listo: te aviso cuando haya partidos para validar y cuando juegues 🔔' : 'Listo: te aviso cuando se apruebe un partido tuyo 🔔');
+}
+async function disablePush() {
+  await run(async () => { const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription(); if (sub) { await api.deletePush(sub.endpoint).catch(() => {}); await sub.unsubscribe(); } S.push = 'off'; render(); }, 'Notificaciones apagadas');
 }
 // Festejo de logros nuevos: compara con lo que ya vio en este celular.
 function celebrate() {
@@ -190,6 +225,7 @@ function vInicio() {
   }
   const pend = S.matches.filter(m => m.status === 'pending').length + S.players.filter(p => p.phP).length;
   if (isAdmin() && pend) h += `<button class="banner" data-go="validar"><span class="b-ic">${svg('validar')}</span><span><b>${pend} ${pend === 1 ? 'cosa' : 'cosas'} para validar</b><small>Partidos y fotos pendientes</small></span><em>›</em></button>`;
+  if (S.me && ['off', 'install'].includes(S.push)) h += `<button class="banner bell" id="pushOn"><span class="b-ic">🔔</span><span><b>Activá las notificaciones</b><small>${isAdmin() ? 'Te aviso cuando haya partidos para validar' : 'Te aviso cuando ganás (y cuando perdés 😏)'}</small></span><em>›</em></button>`;
   const mine = S.matches.filter(m => m.mine && (m.status === 'pending' || m.status === 'rejected')).reverse();
   if (mine.length) h += sec('Esperando validación') + mine.map(m => matchCard(m, `<div class="m-actions"><button class="btn alt" data-fix="${m.id}">Corregir</button></div>`)).join('');
   if (!st.ok.length) return h + '<div class="card empty">Todavía no hay partidos validados.<br>Cargá el primero con el botón +.</div>';
@@ -385,6 +421,7 @@ function vCuenta() {
     ${isAdmin() ? `<button class="row" data-go="validar">Validar partidos y fotos${pend ? `<em class="badge-in">${pend}</em>` : '<span>›</span>'}</button>` : ''}
     <button class="row" id="chg">Cambiar de jugador<span>›</span></button>
     ${isAdmin() ? '<button class="row" id="chgPass">Crear o cambiar mi contraseña<span>›</span></button>' : ''}
+    <button class="row" id="${S.push === 'on' ? 'pushOff' : 'pushOn'}">Notificaciones<span class="st ${S.push === 'on' ? 'on' : ''}">${S.push === 'on' ? 'Activadas' : 'Activar'}</span></button>
     <button class="row" id="refresh">Actualizar datos<span>›</span></button>
   </div>
   ${sec('Administradores')}<div class="list">${S.admins.length ? S.admins.map(id => `<div class="row" data-pid="${id}">${av(id, 36)}<div class="rn"><b>${esc(nm(id))}</b><small>Valida partidos y fotos</small></div></div>`).join('') : '<div class="row"><div class="rn"><small>Todavía no hay admins con jugador asignado.</small></div></div>'}</div>
@@ -452,6 +489,8 @@ document.addEventListener('click', e => {
     return;
   }
   if (ds.cmdel) return run(async () => { await api.deleteComment(ds.cmdel); await reload(); refresh(); }, 'Comentario borrado');
+  if (t.id === 'pushOn') return enablePush();
+  if (t.id === 'pushOff') return disablePush();
   if (t.id === 'cmSend') { const b = $('cmIn').value.trim(); if (!b) return; return run(async () => { await api.addComment(t.dataset.mid, b); await reload(); openMatch(t.dataset.mid); }); }
   if (ds.m) return openMatch(ds.m);
   if (ds.share) { const m = S.matches.find(x => x.id === ds.share), text = shareText(m); if (navigator.share) { navigator.share({ text }).catch(() => {}); } else { navigator.clipboard?.writeText(text).then(() => toast('Copiado. Pegalo en el grupo')); } return; }
