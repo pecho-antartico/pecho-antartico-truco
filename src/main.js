@@ -351,8 +351,8 @@ function vCargar() {
   let h = `<h1 class="title">${d.id ? 'Corregir partido' : 'Nuevo partido'}</h1>
   <div class="step"><label class="f" for="fDate">Fecha</label><input type="date" id="fDate" value="${esc(d.date)}"></div>
   <div class="step"><h3>La mesa <small>${n}/6</small></h3>
-  <div class="mesa"><div class="tab"><span>Celeste y blanco<br>se alternan</span></div>${d.seats.map((p, i) => `<button class="seat ${i % 2 ? 'B' : 'A'} ${p ? '' : 'empty'}" data-seat="${i}" style="left:${SEATPOS[i][0]}%;top:${SEATPOS[i][1]}%">${p ? `${av(p === 'anon' ? 'anon' : p, 34)}<span class="nm">${esc(short(p))}</span>` : `<span>+</span><small><i class="dot ${i % 2 ? 'B' : 'A'}"></i>${i + 1}</small>`}</button>`).join('')}</div>
-  ${forecast(d)}<button class="btn ghost" id="repeat">Repetir la mesa del último partido</button></div>
+  <div class="mesa"><div class="tab"><img src="${logo}" alt=""></div>${d.seats.map((p, i) => `<button class="seat ${i % 2 ? 'B' : 'A'} ${p ? '' : 'empty'}" data-seat="${i}" style="left:${SEATPOS[i][0]}%;top:${SEATPOS[i][1]}%">${p ? `${av(p === 'anon' ? 'anon' : p, 34)}<span class="nm">${esc(short(p))}</span>` : `<span>+</span><small><i class="dot ${i % 2 ? 'B' : 'A'}"></i>${i + 1}</small>`}</button>`).join('')}</div>
+  <p class="mesa-hint"><i class="dot A"></i> Celeste y <i class="dot B"></i> blanco se alternan alrededor de la mesa</p>${forecast(d)}<button class="btn ghost" id="repeat">Repetir la mesa del último partido</button></div>
   <div class="step"><h3>Resultado</h3><div class="score-in">${stepper('sA', 'A', 'Celeste')}${stepper('sB', 'B', 'Blanco')}</div><p class="note" style="margin:10px 2px 0">Se juega a 30: el ganador llega a 30 y nadie pasa de ahí.</p><div id="afLive">${afLive(d)}</div></div>
   <div class="step"><label class="switch" style="margin-top:-6px"><span>Pica pica<small>Tantos de cada uno en sus manos de pica pica</small></span><input type="checkbox" id="pica" ${d.pica ? 'checked' : ''}></label>`;
   if (d.pica) h += full6 ? [1, 2, 3].map(pr => { const [x, y] = PAIRS[pr], anon = d.seats[x] === 'anon' || d.seats[y] === 'anon';
