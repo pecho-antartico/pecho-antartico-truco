@@ -30,7 +30,8 @@ async function sendTo(userIds: string[], payload: Record<string, unknown>) {
   let ok = 0;
   await Promise.all((subs || []).map(async s => {
     try {
-      await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(payload), { TTL: 60 * 60 * 24 });
+      const r = await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(payload), { TTL: 60 * 60 * 24, urgency: 'high' });
+      console.log('push ok', new URL(s.endpoint).host, r.statusCode, String(payload.title));
       ok++;
     } catch (e) {
       const code = (e as { statusCode?: number }).statusCode;

@@ -422,7 +422,6 @@ function vCuenta() {
     <button class="row" id="chg">Cambiar de jugador<span>›</span></button>
     ${isAdmin() ? '<button class="row" id="chgPass">Crear o cambiar mi contraseña<span>›</span></button>' : ''}
     <button class="row" id="${S.push === 'on' ? 'pushOff' : 'pushOn'}">Notificaciones<span class="st ${S.push === 'on' ? 'on' : ''}">${S.push === 'on' ? 'Activadas' : 'Activar'}</span></button>
-    ${S.push === 'on' ? '<button class="row" id="pushTest">Probar notificación<span>🔔</span></button>' : ''}
     <button class="row" id="refresh">Actualizar datos<span>›</span></button>
   </div>
   ${sec('Administradores')}<div class="list">${S.admins.length ? S.admins.map(id => `<div class="row" data-pid="${id}">${av(id, 36)}<div class="rn"><b>${esc(nm(id))}</b><small>Valida partidos y fotos</small></div></div>`).join('') : '<div class="row"><div class="rn"><small>Todavía no hay admins con jugador asignado.</small></div></div>'}</div>
