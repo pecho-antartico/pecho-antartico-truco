@@ -52,6 +52,14 @@ function supabaseApi() {
       fail(p.error); fail(m.error);
       const s = await this.session();
       const ad = await sb.rpc('admin_players'); // si la función todavía no existe, no muestra admins
+      const [rx, cm] = await Promise.all([
+        sb.from('match_reactions').select('match_id, user_id, player_id, emoji'),
+        sb.from('match_comments').select('id, match_id, user_id, player_id, body, created_at').order('created_at'),
+      ]); // si las tablas todavía no existen, la app sigue sin reacciones
+      const social = {};
+      const so = id => (social[id] = social[id] || { rx: {}, cm: [] });
+      (rx.error ? [] : rx.data).forEach(r => { const x = so(r.match_id).rx; (x[r.emoji] = x[r.emoji] || []).push({ pid: r.player_id, me: s && r.user_id === s.uid }); });
+      (cm.error ? [] : cm.data).forEach(c => so(c.match_id).cm.push({ id: c.id, pid: c.player_id, body: c.body, at: c.created_at, me: s && c.user_id === s.uid }));
       const adm = ad.error ? [] : ad.data || [], byUid = Object.fromEntries(adm.map(x => [x.uid, x.player]));
       return {
         admins: adm.map(x => x.player).filter(Boolean),
@@ -62,12 +70,15 @@ function supabaseApi() {
           return {
             id: r.id, date: r.played_on, created: r.created_at, seats, sA: r.score_a, sB: r.score_b, af: r.loser_slept_out,
             duels: r.pica_duels.map(d => ({ pair: d.pair, pa: d.points_a, pb: d.points_b })).sort((a, b) => a.pair - b.pair),
-            status: r.status, by: r.created_by_player, val: byUid[r.validated_by] || null, mine: s && r.created_by === s.uid, reason: r.reject_reason,
+            status: r.status, by: r.created_by_player, val: byUid[r.validated_by] || null, mine: s && r.created_by === s.uid, reason: r.reject_reason, rx: social[r.id]?.rx || {}, cm: social[r.id]?.cm || [],
           };
         }),
       };
     },
     setMyPlayer: id => rpc('set_my_player', { p_player: id }),
+    toggleReaction: (m, e) => rpc('toggle_reaction', { p_match: m, p_emoji: e }),
+    addComment: (m, b) => rpc('add_comment', { p_match: m, p_body: b }),
+    deleteComment: id => rpc('delete_comment', { p_id: id }),
     registerPlayer: (f, l, a) => rpc('register_player', { p_first: f, p_last: l, p_nick: a }),
     updatePlayer: (id, f, l, a) => rpc('update_player', { p_id: id, p_first: f, p_last: l, p_nick: a }),
     async uploadPhoto(id, blob) {
@@ -100,8 +111,11 @@ function demoApi() {
     const d = new Date(2026, 4, 3 + i * 5).toISOString().slice(0, 10);
     matches.push({ id: 'm' + i, date: d, created: d, seats, sA: aWin ? 30 : lose, sB: aWin ? lose : 30, af: lose < 15,
       duels: [1, 2, 3].map(pair => ({ pair, pa: Math.floor(rnd() * 6), pb: Math.floor(rnd() * 6) })),
-      status: i > 37 ? 'pending' : 'approved', by: seats[0], val: i > 37 ? null : ['p0', 'p1', 'p2'][i % 3], mine: false, reason: null });
+      status: i > 37 ? 'pending' : 'approved', by: seats[0], val: i > 37 ? null : ['p0', 'p1', 'p2'][i % 3], mine: false, reason: null, rx: {}, cm: [] });
   }
+  // un poco de vida social en el último partido aprobado del demo
+  const lastOk = matches[37]; lastOk.rx = { '😂': [{ pid: 'p3' }, { pid: 'p5' }, { pid: 'p8' }], '🛏️': [{ pid: 'p2' }], '🔥': [{ pid: 'p1' }] };
+  lastOk.cm = [{ id: 'c1', pid: 'p2', body: 'Durmieron con frazada y todo 😂', at: '2026-11-04T23:10:00Z' }, { id: 'c2', pid: 'p8', body: 'Revancha el jueves, no se escapen', at: '2026-11-04T23:14:00Z' }];
   let sess = null, prof = null, n = 0;
   const me = () => prof;
   const clone = o => JSON.parse(JSON.stringify(o));
@@ -118,6 +132,9 @@ function demoApi() {
     async profile() { return me(); },
     async loadAll() { return { admins: ['p0', 'p1', 'p2'], players: clone(players), matches: clone(matches) }; },
     async setMyPlayer(id) { prof.player = id; },
+    async toggleReaction(mid, e) { const m = matches.find(x => x.id === mid), l = (m.rx[e] = m.rx[e] || []), i = l.findIndex(r => r.me); if (i >= 0) l.splice(i, 1); else l.push({ pid: prof.player, me: true }); },
+    async addComment(mid, b) { matches.find(x => x.id === mid).cm.push({ id: 'c' + Date.now(), pid: prof.player, body: b.trim(), at: new Date().toISOString(), me: true }); },
+    async deleteComment(id) { matches.forEach(m => { m.cm = m.cm.filter(c => c.id !== id); }); },
     async registerPlayer(f, l, a) { const id = 'n' + (++n); players.push({ id, f, l, a, ph: null, phP: null, active: true }); return id; },
     async updatePlayer(id, f, l, a) { Object.assign(players.find(p => p.id === id), { f, l, a }); },
     async uploadPhoto(id, blob) {
@@ -128,7 +145,7 @@ function demoApi() {
     async submitMatch(x) {
       if (x.score_a === x.score_b) throw new Error('El resultado no puede ser empate');
       const row = { id: x.id || 'm' + Date.now(), date: x.played_on, created: new Date().toISOString(), seats: x.seats.map(s => s.player_id), sA: x.score_a, sB: x.score_b, af: x.loser_slept_out,
-        duels: x.duels.map(d => ({ pair: d.pair, pa: d.points_a, pb: d.points_b })), by: prof.player, val: prof.role === 'admin' ? prof.player : null, mine: true, reason: null };
+        duels: x.duels.map(d => ({ pair: d.pair, pa: d.points_a, pb: d.points_b })), by: prof.player, val: prof.role === 'admin' ? prof.player : null, mine: true, reason: null, rx: {}, cm: [] };
       const old = matches.find(m => m.id === x.id);
       if (old) Object.assign(old, row, { status: prof.role === 'admin' ? old.status : 'pending' }); else matches.push({ ...row, status: prof.role === 'admin' ? 'approved' : 'pending' });
     },

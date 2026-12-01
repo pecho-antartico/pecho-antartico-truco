@@ -381,3 +381,27 @@ header{position:sticky}
 .cele p span{color:var(--mut);font-size:13px}
 @keyframes pop{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}
 @media (prefers-reduced-motion:reduce){.cele-ic{animation:none}}
+
+/* ---------- reacciones y comentarios ---------- */
+.rx{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.rxc{display:inline-flex;align-items:center;gap:4px;min-height:34px;padding:0 11px;border-radius:999px;border:1px solid var(--line);background:var(--surface);font-size:16px;line-height:1}
+.rxc b{font:600 13px var(--disp);color:var(--mut)}
+.rxc.me{background:var(--cel-soft);border-color:var(--cel)}
+.rxc.me b{color:var(--brand)}
+.rxc.add{font-size:13px;color:var(--mut);font-weight:500}
+
+.match.dark .rxc{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.12);color:#fff}
+.match.dark .rxc b,.match.dark .rxc.add{color:rgba(255,255,255,.75)}
+.match.dark .rxc.me{background:rgba(138,173,217,.3);border-color:var(--cel)}
+.cms{margin:16px 0 8px}
+.cms h3{display:flex;align-items:center;gap:8px}
+.cms h3 small{font-size:12px;color:var(--mut);font-weight:500}
+.cmt{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--line)}
+.cmt:first-of-type{border-top:0}
+.cmt>div{flex:1}
+.cmt p{margin:0;font-size:14px;line-height:1.4;overflow-wrap:anywhere}
+.cmt p small{color:var(--faint);font-size:11.5px}
+.cm-del{background:none;border:0;color:var(--faint);font-size:20px;width:32px;height:32px;flex:none}
+.cm-in{display:flex;gap:8px;margin-top:10px}
+.cm-in .txt{margin:0;flex:1}
+.cm-in .btn{margin:0;width:52px;flex:none;font-size:20px;padding:0}

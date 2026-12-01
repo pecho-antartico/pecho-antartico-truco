@@ -70,7 +70,7 @@ const svg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${icon[k]}</svg>`;
 
 function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2600); }
 function sheet(html) { $('sheetBody').innerHTML = html; $('sheet').classList.add('on'); }
-function closeSheet() { $('sheet').classList.remove('on'); S.pick = null; }
+function closeSheet() { $('sheet').classList.remove('on'); S.pick = null; S.openM = null; }
 async function run(fn, okMsg) {
   if (S.busy) return; S.busy = true;
   try { await fn(); if (okMsg) toast(okMsg); } catch (e) { toast(e.message || 'Error'); console.error(e); }
@@ -138,6 +138,21 @@ function askWho(locked) {
 // ------------------------------------------------------------ piezas
 const stack = (ids, z = 30) => `<span class="stack">${ids.map(id => av(id || 'anon', z)).join('')}</span>`;
 const sec = (title, link = '', go = '') => `<div class="sec"><h4>${title}</h4>${link ? `<button data-go="${go}">${link}</button>` : ''}</div>`;
+const EMOJIS = ['😂', '🔥', '🛏️', '👏', '🤡', '😱'];
+const ago = iso => { const d = (Date.now() - new Date(iso)) / 6e4; return d < 1 ? 'recién' : d < 60 ? `hace ${Math.floor(d)} min` : d < 1440 ? `hace ${Math.floor(d / 60)} h` : fdate(iso.slice(0, 10)); };
+function rxBar(m) {
+  if (m.status !== 'approved' || !m.rx) return '';
+  const on = EMOJIS.filter(e => m.rx[e]?.length), open = S.pickRx === m.id;
+  const chips = (open ? EMOJIS : on).map(e => { const l = m.rx[e] || []; return `<button class="rxc ${l.some(r => r.me) ? 'me' : ''}" data-rx="${m.id}" data-e="${e}" title="${esc(l.map(r => short(r.pid)).join(', '))}" aria-label="Reaccionar ${e}">${e}${l.length ? `<b>${l.length}</b>` : ''}</button>`; }).join('');
+  return `<div class="rx">${chips}${open ? '' : `<button class="rxc add" data-rxpick="${m.id}" aria-label="Agregar reacción">${on.length ? '+' : '😀 Reaccionar'}</button>`}<button class="rxc cm" data-m="${m.id}" aria-label="Comentarios">💬${m.cm?.length ? `<b>${m.cm.length}</b>` : ''}</button></div>`;
+}
+function comments(m) {
+  if (m.status !== 'approved') return '';
+  return `<div class="cms"><h3>Comentarios${m.cm.length ? ` <small>${m.cm.length}</small>` : ''}</h3>${m.cm.length ? m.cm.map(c => `<div class="cmt">${av(c.pid || 'anon', 30)}<div><p><b>${esc(short(c.pid))}</b> <small>${ago(c.at)}</small></p><p>${esc(c.body)}</p></div>${c.me || isAdmin() ? `<button class="cm-del" data-cmdel="${c.id}" aria-label="Borrar comentario">×</button>` : ''}</div>`).join('') : '<p class="muted">Nadie dijo nada todavía. Arrancá la gastada 😏</p>'}
+  ${S.me ? `<div class="cm-in"><input class="txt" id="cmIn" maxlength="200" placeholder="Escribí algo…" autocomplete="off"><button class="btn" id="cmSend" data-mid="${m.id}" aria-label="Enviar">↑</button></div>` : ''}</div>`;
+}
+function openMatch(id) { const m = S.matches.find(x => x.id === id); if (!m) return; S.openM = id; sheet(matchCard(m) + comments(m) + `<button class="btn alt" data-share="${m.id}">Compartir en el grupo</button><button class="btn ghost" data-close>Cerrar</button>`); }
+const refresh = () => (S.openM && $('sheet').classList.contains('on') ? openMatch(S.openM) : render());
 function matchCard(m, actions = '', dark = false) {
   const w = winner(m), loser = w === 'A' ? 'B' : 'A';
   const tags = [m.status === 'pending' ? '<span class="tag pend">Pendiente</span>' : '', m.status === 'rejected' ? '<span class="tag rej">Rechazado</span>' : ''].join('');
@@ -146,7 +161,7 @@ function matchCard(m, actions = '', dark = false) {
   const pA = m.duels.reduce((a, d) => a + d.pa, 0), pB = m.duels.reduce((a, d) => a + d.pb, 0);
   const pica = m.duels.length ? `<div class="pica"><div class="pica-h"><span>Pica pica</span><span>aportó <b>${pA}</b> a celeste · <b>${pB}</b> a blanco</span></div>${m.duels.map(d => { const [x, y] = PAIRS[d.pair]; return `<div class="pp"><span>${esc(short(m.seats[x]))}</span><b class="${d.pa > d.pb ? 'w' : ''}">${d.pa}</b><em>–</em><b class="${d.pb > d.pa ? 'w' : ''}">${d.pb}</b><span>${esc(short(m.seats[y]))}</span></div>`; }).join('')}</div>` : '';
   return `<article class="match ${dark ? 'dark' : ''}"><div class="m-top"><span>${dark ? 'Último partido · ' : ''}${esc(fdate(m.date))}</span><span class="tags">${tags}</span></div>${tr('A')}${tr('B')}${frase(m.id, Math.min(m.sA, m.sB), names(w), names(loser))}${pica}
-  ${m.by || m.val ? `<div class="m-foot">${[m.by ? 'Cargó ' + esc(short(m.by)) : '', m.val && m.status !== 'pending' ? (m.status === 'rejected' ? 'Rechazó ' : 'Aprobó ') + esc(short(m.val)) : ''].filter(Boolean).join(' · ')}</div>` : ''}${m.reason ? `<div class="reason">${esc(m.reason)}</div>` : ''}${actions}</article>`;
+  ${rxBar(m)}${m.by || m.val ? `<div class="m-foot">${[m.by ? 'Cargó ' + esc(short(m.by)) : '', m.val && m.status !== 'pending' ? (m.status === 'rejected' ? 'Rechazó ' : 'Aprobó ') + esc(short(m.val)) : ''].filter(Boolean).join(' · ')}</div>` : ''}${m.reason ? `<div class="reason">${esc(m.reason)}</div>` : ''}${actions}</article>`;
 }
 // Fila compacta de partido (listas del inicio). Al tocarla abre el detalle.
 function mrow(m) {
@@ -428,7 +443,17 @@ document.addEventListener('click', e => {
   if (t.id === 'savePass') return run(async () => { const e = newPassErr(); if (e) throw new Error(e); await api.setPassword($('pass').value); closeSheet(); }, 'Contraseña guardada. Ya podés entrar con mail y contraseña');
   // navegación
   if (ds.go) { if ($('sheet').classList.contains('on')) closeSheet(); const [tab, sub, who] = ds.go.split(':'); if (tab === 'ranking' && sub) { S.per = sub; return go('ranking'); } if (sub) S.stt = sub; if (sub === 'partidos') S.hist = who === 'me' ? S.me : ''; if (tab === 'cargar' && S.draft?.id && S.tab !== 'cargar') S.draft = null; return go(tab); }
-  if (ds.m) { const m = S.matches.find(x => x.id === ds.m); return sheet(matchCard(m) + `<button class="btn alt" data-share="${m.id}">Compartir en el grupo</button><button class="btn ghost" data-close>Cerrar</button>`); }
+  if (ds.rxpick) { S.pickRx = ds.rxpick; return refresh(); }
+  if (ds.rx) {
+    const m = S.matches.find(x => x.id === ds.rx), l = (m.rx[ds.e] = m.rx[ds.e] || []), i = l.findIndex(r => r.me);
+    if (i >= 0) l.splice(i, 1); else l.push({ pid: S.me, me: true });
+    S.pickRx = null; refresh();
+    api.toggleReaction(m.id, ds.e).catch(err => { toast(err.message || 'No se pudo reaccionar'); reload(); });
+    return;
+  }
+  if (ds.cmdel) return run(async () => { await api.deleteComment(ds.cmdel); await reload(); refresh(); }, 'Comentario borrado');
+  if (t.id === 'cmSend') { const b = $('cmIn').value.trim(); if (!b) return; return run(async () => { await api.addComment(t.dataset.mid, b); await reload(); openMatch(t.dataset.mid); }); }
+  if (ds.m) return openMatch(ds.m);
   if (ds.share) { const m = S.matches.find(x => x.id === ds.share), text = shareText(m); if (navigator.share) { navigator.share({ text }).catch(() => {}); } else { navigator.clipboard?.writeText(text).then(() => toast('Copiado. Pegalo en el grupo')); } return; }
   if (ds.rk) { S.rk = ds.rk; return render(); }
   if (ds.per) { S.per = ds.per; return render(); }
@@ -495,7 +520,7 @@ document.addEventListener('input', e => {
   if (t.id === 'sA' || t.id === 'sB') { d[t.id] = t.value; $('afLive').innerHTML = afLive(d); const ps = $('picaSum'); if (ps) ps.innerHTML = picaSum(d); }
   if (t.dataset.du) { d.duels[t.dataset.du][t.dataset.side] = t.value; const ps = $('picaSum'); if (ps) ps.innerHTML = picaSum(d); }
 });
-document.addEventListener('keydown', e => { if (e.key !== 'Enter') return; if (e.target.id === 'pin') $('pinGo').click(); if (e.target.id === 'pass' && $('passGo')) $('passGo').click(); });
+document.addEventListener('keydown', e => { if (e.key !== 'Enter') return; if (e.target.id === 'cmIn') return $('cmSend').click(); if (e.target.id === 'pin') $('pinGo').click(); if (e.target.id === 'pass' && $('passGo')) $('passGo').click(); });
 // Link de "me olvidé la contraseña": Supabase abre la app en modo recuperación
 api.onAuth(ev => { if (ev === 'PASSWORD_RECOVERY') { S.recover = true; gate('newpass'); } });
 $('sheet').addEventListener('click', e => { if (e.target.id === 'sheet' && $('sheetBody').querySelector('[data-close]')) closeSheet(); });
