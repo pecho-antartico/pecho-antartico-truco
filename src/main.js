@@ -76,7 +76,7 @@ async function run(fn, okMsg) {
   try { await fn(); if (okMsg) toast(okMsg); } catch (e) { toast(e.message || 'Error'); console.error(e); }
   finally { S.busy = false; }
 }
-async function reload() { const d = await api.loadAll(); S.players = d.players; S.matches = d.matches; S.admins = d.admins || []; render(); }
+async function reload() { const d = await api.loadAll(); S.players = d.players; S.matches = d.matches; S.admins = d.admins || []; if (isAdmin()) S.adminList = await api.listAdmins().catch(() => null); render(); }
 
 // ------------------------------------------------------------ ingreso
 function gate(mode = 'pin', msg = '') {
@@ -155,6 +155,13 @@ async function disablePush() {
   await run(async () => { const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription(); if (sub) { await api.deletePush(sub.endpoint).catch(() => {}); await sub.unsubscribe(); } S.push = 'off'; render(); }, 'Notificaciones apagadas');
 }
 // Festejo de logros nuevos: compara con lo que ya vio en este celular.
+const confirmDel = m => S._del === m ? (S._del = null, true) : (S._del = m, toast('Tocá × de nuevo para confirmar'), false);
+function admMgr() {
+  const L = S.adminList;
+  return `${sec('Administradores')}<div class="list">${L ? L.map(a => `<div class="row">${a.player ? av(a.player, 36) : '<span class="av" style="width:36px;height:36px">@</span>'}<div class="rn"><b>${a.player ? esc(nm(a.player)) : esc(a.email)}</b><small>${a.player ? esc(a.email) + ' · ' : ''}${a.active ? 'Activo' : 'Todavía no entró'}</small></div>${a.mine ? '<span class="tag">Vos</span>' : `<button class="cm-del" data-admdel="${esc(a.email)}" aria-label="Sacar administrador">×</button>`}</div>`).join('') : '<div class="row"><div class="rn"><small>No pude cargar la lista.</small></div></div>'}</div>
+  <div class="adm-add"><input class="txt" type="email" id="admMail" placeholder="Mail del nuevo admin" autocomplete="off"><button class="btn" id="admAdd">Agregar</button></div>
+  <p class="note">El nuevo admin entra con “Soy administrador” → “Primera vez: crear contraseña”, usando ese mismo mail. Los admins validan partidos y fotos.</p>`;
+}
 function celebrate() {
   try {
     const st = stats(); if (!st.pl[S.me]?.pj) return;
@@ -424,8 +431,8 @@ function vCuenta() {
     <button class="row" id="${S.push === 'on' ? 'pushOff' : 'pushOn'}">Notificaciones<span class="st ${S.push === 'on' ? 'on' : ''}">${S.push === 'on' ? 'Activadas' : 'Activar'}</span></button>
     <button class="row" id="refresh">Actualizar datos<span>›</span></button>
   </div>
-  ${sec('Administradores')}<div class="list">${S.admins.length ? S.admins.map(id => `<div class="row" data-pid="${id}">${av(id, 36)}<div class="rn"><b>${esc(nm(id))}</b><small>Valida partidos y fotos</small></div></div>`).join('') : '<div class="row"><div class="rn"><small>Todavía no hay admins con jugador asignado.</small></div></div>'}</div>
-  <p class="note">Admin es quien entra con su mail y contraseña desde “Soy administrador”. Con el PIN se entra como integrante.</p>
+  ${isAdmin() ? admMgr() : ''}${isAdmin() ? '' : sec('Administradores')}${isAdmin() ? '' : `<div class="list">${S.admins.length ? S.admins.map(id => `<div class="row" data-pid="${id}">${av(id, 36)}<div class="rn"><b>${esc(nm(id))}</b><small>Valida partidos y fotos</small></div></div>`).join('') : '<div class="row"><div class="rn"><small>Todavía no hay admins con jugador asignado.</small></div></div>'}</div>`}
+  ${isAdmin() ? '' : '<p class="note">Admin es quien entra con su mail y contraseña desde “Soy administrador”. Con el PIN se entra como integrante.</p>'}
   <button class="btn bad" id="logout" style="margin-top:18px">Salir</button>
   <p class="note" style="text-align:center">Pecho Antártico · Truco</p>`;
 }
@@ -489,6 +496,8 @@ document.addEventListener('click', e => {
     return;
   }
   if (ds.cmdel) return run(async () => { await api.deleteComment(ds.cmdel); await reload(); refresh(); }, 'Comentario borrado');
+  if (t.id === 'admAdd') return run(async () => { const m = $('admMail').value.trim(); if (!m.includes('@')) throw new Error('Escribí el mail'); await api.addAdmin(m); await reload(); }, 'Admin agregado. Avisale que entre con “Soy administrador”');
+  if (ds.admdel) { if (!confirmDel(ds.admdel)) return; return run(async () => { await api.removeAdmin(ds.admdel); await reload(); }, 'Ya no es administrador'); }
   if (t.id === 'pushOn') return enablePush();
   if (t.id === 'pushOff') return disablePush();
   if (t.id === 'pushTest') return run(async () => { const n = await api.testPush(); if (!n) throw new Error('No encontré este celular registrado. Desactivá y volvé a activar las notificaciones.'); }, 'Enviada. Te tiene que llegar en unos segundos 🔔');

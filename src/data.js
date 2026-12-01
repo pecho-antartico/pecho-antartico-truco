@@ -83,6 +83,9 @@ function supabaseApi() {
       if (!r.ok) throw new Error('Las notificaciones todavía no están listas'); return (await r.json()).key;
     },
     savePush: sub => rpc('save_push', { p: sub }),
+    async listAdmins() { const s = await this.session(); return (await rpc('list_admin_emails', {})).map(r => ({ email: r.email, player: r.player, active: r.active, mine: s && r.uid === s.uid })); },
+    addAdmin: email => rpc('add_admin_email', { p_email: email }),
+    removeAdmin: email => rpc('remove_admin_email', { p_email: email }),
     async testPush() { const { data, error } = await sb.functions.invoke('notify', { body: { test: true } }); fail(error); return data?.sent || 0; },
     deletePush: endpoint => rpc('delete_push', { p_endpoint: endpoint }),
     addComment: (m, b) => rpc('add_comment', { p_match: m, p_body: b }),
@@ -125,6 +128,7 @@ function demoApi() {
   const lastOk = matches[37]; lastOk.rx = { '😂': [{ pid: 'p3' }, { pid: 'p5' }, { pid: 'p8' }], '🛏️': [{ pid: 'p2' }], '🔥': [{ pid: 'p1' }] };
   lastOk.cm = [{ id: 'c1', pid: 'p2', body: 'Durmieron con frazada y todo 😂', at: '2026-11-04T23:10:00Z' }, { id: 'c2', pid: 'p8', body: 'Revancha el jueves, no se escapen', at: '2026-11-04T23:14:00Z' }];
   let sess = null, prof = null, n = 0;
+  const admList = [{ email: 'diego@demo.com', player: 'p0', active: true, mine: true }, { email: 'galgo@demo.com', player: 'p1', active: true }, { email: 'manu@demo.com', player: null, active: false }];
   const me = () => prof;
   const clone = o => JSON.parse(JSON.stringify(o));
   return {
@@ -142,6 +146,9 @@ function demoApi() {
     async setMyPlayer(id) { prof.player = id; },
     async pushKey() { throw new Error('En el demo no hay notificaciones'); },
     async savePush() {},
+    async listAdmins() { return admList; },
+    async addAdmin(e) { admList.push({ email: e.toLowerCase(), player: null, active: false }); },
+    async removeAdmin(e) { const i = admList.findIndex(a => a.email === e); if (i >= 0) admList.splice(i, 1); },
     async testPush() { return 0; },
     async deletePush() {},
     async toggleReaction(mid, e) { const m = matches.find(x => x.id === mid), l = (m.rx[e] = m.rx[e] || []), i = l.findIndex(r => r.me); if (i >= 0) l.splice(i, 1); else l.push({ pid: prof.player, me: true }); },
