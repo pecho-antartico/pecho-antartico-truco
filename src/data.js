@@ -83,6 +83,7 @@ function supabaseApi() {
       if (!r.ok) throw new Error('Las notificaciones todavía no están listas'); return (await r.json()).key;
     },
     savePush: sub => rpc('save_push', { p: sub }),
+    async testPush() { const { data, error } = await sb.functions.invoke('notify', { body: { test: true } }); fail(error); return data?.sent || 0; },
     deletePush: endpoint => rpc('delete_push', { p_endpoint: endpoint }),
     addComment: (m, b) => rpc('add_comment', { p_match: m, p_body: b }),
     deleteComment: id => rpc('delete_comment', { p_id: id }),
@@ -141,6 +142,7 @@ function demoApi() {
     async setMyPlayer(id) { prof.player = id; },
     async pushKey() { throw new Error('En el demo no hay notificaciones'); },
     async savePush() {},
+    async testPush() { return 0; },
     async deletePush() {},
     async toggleReaction(mid, e) { const m = matches.find(x => x.id === mid), l = (m.rx[e] = m.rx[e] || []), i = l.findIndex(r => r.me); if (i >= 0) l.splice(i, 1); else l.push({ pid: prof.player, me: true }); },
     async addComment(mid, b) { matches.find(x => x.id === mid).cm.push({ id: 'c' + Date.now(), pid: prof.player, body: b.trim(), at: new Date().toISOString(), me: true }); },

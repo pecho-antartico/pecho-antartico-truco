@@ -46,9 +46,20 @@ Deno.serve(async req => {
   const k = await vapid();
   if (new URL(req.url).searchParams.has('key')) return json({ key: k.public_key });
 
-  const { match_id } = await req.json().catch(() => ({}));
-  if (!match_id) return json({ error: 'falta match_id' }, 400);
+  const body = await req.json().catch(() => ({}));
   webpush.setVapidDetails('mailto:dcasarotti@inti-tea.com', k.public_key, k.private_key);
+
+  // Prueba: el usuario que la pide (con su sesión) recibe un aviso en sus propios dispositivos
+  if (body.test) {
+    const token = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
+    const { data } = await sb.auth.getUser(token);
+    if (!data?.user) return json({ error: 'sin sesión' }, 401);
+    const sent = await sendTo([data.user.id], { title: '¡Funciona! 🔔', body: 'Así te van a llegar los avisos de Pecho Antártico Truco 🃏', url: '/', tag: 'prueba' });
+    return json({ sent });
+  }
+
+  const { match_id } = body;
+  if (!match_id) return json({ error: 'falta match_id' }, 400);
 
   const { data: m } = await sb.from('matches').select('id, status, score_a, score_b, created_by, created_by_player, notified_admins_at, notified_players_at, match_seats(seat, player_id)').eq('id', match_id).maybeSingle();
   if (!m) return json({ error: 'no existe' }, 404);
